@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "diagnosis_id": "163fa223-41a4-4e07-8111-000000000004",
+  "session_id": "163fa223-41a4-4e07-8111-000000000104",
+  "subject": "Mathematics",
+  "topic_id": "linear_equations",
+  "topic_name": "Linear equations",
+  "level": "Beginner",
+  "initial_score": 60,
+  "total_questions": 5,
+  "correct_answers": 3,
+  "weak_concepts": [
+    {
+      "concept_id": "inverse_operations",
+      "concept_name": "Inverse operations",
+      "mastery_score": 40,
+      "evidence_count": 2,
+      "priority": "High",
+      "confidence": "Medium",
+      "explanation": "Found x = 3 but described subtracting four on only one side."
+    },
+    {
+      "concept_id": "linear_equations",
+      "concept_name": "Linear equations",
+      "mastery_score": 30,
+      "evidence_count": 1,
+      "priority": "High",
+      "confidence": "Low",
+      "explanation": "Review linear equations in a new example."
+    }
+  ],
+  "strong_concepts": [],
+  "misconceptions": [
+    {
+      "misconception_id": "ALGEBRA_001",
+      "concept_id": "inverse_operations",
+      "misconception": "An operation on just one side preserves equality.",
+      "evidence": "Found x = 3 but described subtracting four on only one side.",
+      "supporting_attempt_ids": [
+        "163fa223-41a4-4e07-8111-000000000204"
+      ],
+      "recommended_intervention": "Test the reasoning on a balance scale."
+    }
+  ],
+  "root_causes": [
+    "Test the reasoning on a balance scale."
+  ],
+  "prerequisite_order": [
+    "inverse_operations",
+    "linear_equations"
+  ],
+  "recommended_focus": [
+    "inverse_operations"
+  ],
+  "knowledge_graph": {
+    "nodes": [
+      {
+        "id": "inverse_operations"
+      },
+      {
+        "id": "linear_equations"
+      }
+    ],
+    "edges": [
+      {
+        "source": "inverse_operations",
+        "target": "linear_equations"
+      }
+    ]
+  },
+  "created_at": "2026-01-01T00:00:00Z"
+}

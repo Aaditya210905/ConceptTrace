@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "diagnosis_id": "163fa223-41a4-4e07-8111-000000000001",
+  "session_id": "163fa223-41a4-4e07-8111-000000000101",
+  "subject": "Mathematics",
+  "topic_id": "fraction_comparison",
+  "topic_name": "Fraction comparison",
+  "level": "Beginner",
+  "initial_score": 40,
+  "total_questions": 5,
+  "correct_answers": 2,
+  "weak_concepts": [
+    {
+      "concept_id": "denominator",
+      "concept_name": "Denominator",
+      "mastery_score": 40,
+      "evidence_count": 2,
+      "priority": "High",
+      "confidence": "Medium",
+      "explanation": "Review denominator in a new example."
+    },
+    {
+      "concept_id": "unit_fractions",
+      "concept_name": "Unit fractions",
+      "mastery_score": 30,
+      "evidence_count": 1,
+      "priority": "High",
+      "confidence": "Low",
+      "explanation": "Selected 1/8 over 1/6 and 1/7 over 1/4."
+    },
+    {
+      "concept_id": "equivalent_fractions",
+      "concept_name": "Equivalent fractions",
+      "mastery_score": 45,
+      "evidence_count": 1,
+      "priority": "Medium",
+      "confidence": "Low",
+      "explanation": "Review equivalent fractions in a new example."
+    },
+    {
+      "concept_id": "fraction_comparison",
+      "concept_name": "Fraction comparison",
+      "mastery_score": 50,
+      "evidence_count": 1,
+      "priority": "Medium",
+      "confidence": "Low",
+      "explanation": "Review fraction comparison in a new example."
+    }
+  ],
+  "strong_concepts": [
+    "equal_parts",
+    "numerator"
+  ],
+  "misconceptions": [
+    {
+      "misconception_id": "FRACTION_001",
+      "concept_id": "unit_fractions",
+      "misconception": "A larger denominator means a larger fraction.",
+      "evidence": "Selected 1/8 over 1/6 and 1/7 over 1/4.",
+      "supporting_attempt_ids": [
+        "163fa223-41a4-4e07-8111-000000000201"
+      ],
+      "recommended_intervention": "Compare shares of equal-sized wholes, then practice equivalent fractions."
+    }
+  ],
+  "root_causes": [
+    "Compare shares of equal-sized wholes, then practice equivalent fractions."
+  ],
+  "prerequisite_order": [
+    "equal_parts",
+    "denominator",
+    "unit_fractions",
+    "equivalent_fractions",
+    "fraction_comparison"
+  ],
+  "recommended_focus": [
+    "unit_fractions"
+  ],
+  "knowledge_graph": {
+    "nodes": [
+      {
+        "id": "equal_parts"
+      },
+      {
+        "id": "denominator"
+      },
+      {
+        "id": "unit_fractions"
+      },
+      {
+        "id": "equivalent_fractions"
+      },
+      {
+        "id": "fraction_comparison"
+      }
+    ],
+    "edges": [
+      {
+        "source": "equal_parts",
+        "target": "denominator"
+      },
+      {
+        "source": "denominator",
+        "target": "unit_fractions"
+      },
+      {
+        "source": "unit_fractions",
+        "target": "equivalent_fractions"
+      },
+      {
+        "source": "equivalent_fractions",
+        "target": "fraction_comparison"
+      }
+    ]
+  },
+  "created_at": "2026-01-01T00:00:00Z"
+}

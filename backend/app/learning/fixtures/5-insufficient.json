@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "diagnosis_id": "163fa223-41a4-4e07-8111-000000000005",
+  "session_id": "163fa223-41a4-4e07-8111-000000000105",
+  "subject": "Mathematics",
+  "topic_id": "slope",
+  "topic_name": "Slope",
+  "level": "Beginner",
+  "initial_score": 0,
+  "total_questions": 0,
+  "correct_answers": 0,
+  "weak_concepts": [],
+  "strong_concepts": [],
+  "misconceptions": [],
+  "root_causes": [],
+  "prerequisite_order": [
+    "graphs",
+    "slope"
+  ],
+  "recommended_focus": [
+    "slope"
+  ],
+  "knowledge_graph": {
+    "nodes": [
+      {
+        "id": "graphs"
+      },
+      {
+        "id": "slope"
+      }
+    ],
+    "edges": [
+      {
+        "source": "graphs",
+        "target": "slope"
+      }
+    ]
+  },
+  "created_at": "2026-01-01T00:00:00Z"
+}
