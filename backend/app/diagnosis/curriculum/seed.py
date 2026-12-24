@@ -8,7 +8,9 @@ def seed():
     with engine.begin() as db:
         def insert_missing(table, rows):
             keys = list(table.primary_key.columns)
-            existing = set(db.execute(select(*keys)))
+            # Limit the lookup to the authored catalog as private generated banks grow.
+            ids = {r[keys[0].name] for r in rows}
+            existing = set(db.execute(select(*keys).where(keys[0].in_(ids))))
             missing = [r for r in rows if tuple(r[k.name] for k in keys) not in existing]
             if missing:
                 db.execute(table.insert(), missing)

@@ -15,17 +15,17 @@ export default function Landing(){
   return <Shell home>
     <main className="hero">
       <div className="pitch">
-        <div className="eyebrow"><i/> Math diagnostics</div>
-        <h1>Find the gap<br/>behind the <em>grade.</em></h1>
-        <p>Discover why a problem feels hard. Trace your reasoning back to the concepts that need a little more practice.</p>
+        <div className="eyebrow"><i/> Adaptive assessments</div>
+        <h1>Find your gaps<br/>in <em>any topic.</em></h1>
+        <p>From Python recursion to the French Revolution, take a short assessment and see which skills to practice first.</p>
         <div className="actions"><Link className="primary" href="/diagnose">Start diagnosis <ArrowRight size={18}/></Link>
           <Link href="/diagnose?demo=1" className="outline"><Play size={15}/> Try demo</Link>
         </div>
-        <div className="muted"><Clock3 size={15}/> 5–8 questions <b>·</b> No sign-up needed</div>
+        <div className="muted"><Clock3 size={15}/> 7–12 questions <b>·</b> No sign-up needed</div>
       </div>
       <section className="illustration" aria-label="Interactive sample">
         <div className="sample">
-          <div className="between"><span className="eyebrow">Try a question</span><span className="pill">Fractions</span></div>
+          <div className="between"><span className="eyebrow">Sample question</span><span className="pill">Fractions</span></div>
           <h2>Which fraction is larger?</h2>
           <div className="pieces">{[6,8].map(n=><button key={n} onClick={()=>pick(n)} aria-pressed={picked===n}>
             <svg width="78" height="78" viewBox="0 0 80 80" aria-hidden="true">

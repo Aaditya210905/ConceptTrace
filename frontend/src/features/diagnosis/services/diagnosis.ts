@@ -33,9 +33,9 @@ client.interceptors.request.use(async config => {
   return config
 })
 
-export async function request<T>(path:string, body?:object):Promise<T> {
+export async function request<T>(path:string, body?:object, timeout=20000):Promise<T> {
   try {
-    const result = await client.request<T>({url:"/diagnosis/"+path, data:body, method:body?"POST":"GET"})
+    const result = await client.request<T>({timeout, url:"/diagnosis/"+path, data:body, method:body?"POST":"GET"})
     return result.data
   } catch (e) {
     if (axios.isAxiosError(e)) {

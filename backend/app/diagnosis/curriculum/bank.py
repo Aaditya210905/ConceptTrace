@@ -1,4 +1,5 @@
 """Versioned authored questions. The browser never receives keys or reason labels."""
+from dataclasses import dataclass
 import json
 from fractions import Fraction
 
@@ -22,6 +23,10 @@ UNIT, COUNT, INVERSE, DIV, CHANGE = (
     "unit_fractions", "numerator_comparison", "inverse_operations", "division", "coordinate_change")
 # Code, sound rule, misleading rule, suggested intervention.
 RULES = {
+    "equal_parts": ("FRACTION_000", "Each share must be the same size.",
+                    "Only the number of pieces matters.", "Split a rectangle into four equal areas."),
+    "subtraction": ("EQUATION_000", "Subtract the second number from the first in the given order.",
+                    "Always take the smaller number from the larger.", "Trace the subtraction on a number line."),
     UNIT: ("FRACTION_001", "More equal parts make each piece smaller.",
            "A larger denominator always makes a larger fraction.", "Compare one piece from two equal wholes."),
     COUNT: ("FRACTION_002", "With equal pieces, more pieces give a larger amount.",
@@ -61,6 +66,15 @@ for skill, pairs in {
         add(skill, "Which fraction is larger? Assume equal wholes.",
             max((left, right), key=Fraction), (left, right), "choice")
 
+add("equal_parts", "A pizza is cut into four unequal slices. Is each slice one quarter?",
+    "No", ["Yes", "No"], "concept")
+add("equal_parts", "Which pair of lengths divides a 10 cm strip into halves?",
+    "5 and 5 cm", ["4 and 6 cm", "5 and 5 cm"], "concept")
+add("equal_parts", "Three children share a cake in thirds. Must their portions be equal?",
+    "Yes", ["Yes", "No"], "concept")
+for left, right in [(3, 7), (2, 5), (9, 4)]:
+    add("subtraction", f"What is {left} − {right}?", left - right)
+
 for expression, answer in [("2x + 3 = 11", 4), ("3x - 2 = 13", 5), ("4x + 5 = 17", 3),
                            ("2x - 6 = -10", -2), ("5x + 1 = 11", 2), ("4x + 2 = 4", "1/2"),
                            ("7x - 1 = 20", 3), ("6x + 8 = 5", "-1/2")]:
@@ -79,10 +93,20 @@ for axis, start, end in [("y", 8, 2), ("x", 1, 4), ("y", 2, -1)]:
     add(CHANGE, f"What is the signed change in {axis} from {start} to {end}?", end-start)
 
 
-def order(topic):
-    graph = GRAPH.subgraph(nx.ancestors(GRAPH, topic) | {topic})
-    rank = {c: i for i, c in enumerate(CATALOG)}
-    return list(nx.lexicographical_topological_sort(graph, key=rank.get))
+@dataclass(frozen=True)
+class Curriculum:
+    catalog: dict
+    questions: dict
+    rules: dict
+    graph: nx.DiGraph
+
+    def order(self, topic):
+        graph = self.graph.subgraph(nx.ancestors(self.graph, topic) | {topic})
+        rank = {c: i for i, c in enumerate(self.catalog)}
+        return list(nx.lexicographical_topological_sort(graph, key=rank.get))
+
+
+AUTHORED = Curriculum(CATALOG, BANK, RULES, GRAPH)
 
 
 def public_question(q, revision):

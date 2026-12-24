@@ -47,7 +47,7 @@ def run(c, topic, pattern):
     body = {"assessment_id":aid}
     assert c.post(P+"/reports/generate",json=body).status_code == 409
     questions = []
-    for i in range(8):
+    for i in range(12):
         q = c.get(path+"/next").json()
         assert q == c.get(path+"/next").json() and "expected" not in q
         key = q["question_id"]
@@ -77,8 +77,8 @@ def run(c, topic, pattern):
 
 def test_demo(client):
     report, questions = run(client,TOPICS[0],lambda i,q:(i>=3, "trap" if i<3 else "sound"))
-    assert report["initial_score"]==40 and report["root_causes"]==["unit_fractions"]
-    assert report["strong_concepts"][0]["concept_id"]=="numerator_comparison"
+    assert report["initial_score"]==66.67 and report["root_causes"]==["unit_fractions"]
+    assert {c["concept_id"] for c in report["strong_concepts"]} == {"equal_parts","numerator_comparison"}
     assert len(report["misconceptions"][0]["supporting_attempt_ids"])==2
     url = P+"/graph/"+report["session_id"]
     assert client.get(url).json()["edges"]==report["knowledge_graph"]["edges"]
@@ -92,12 +92,13 @@ def test_demo(client):
 @pytest.mark.parametrize("topic",TOPICS)
 def test_sound(client,topic):
     report,qs = run(client,topic,lambda i,q:(True,"sound"))
-    assert len(qs)==5 and report["initial_score"]==100 and not report["weak_concepts"]
+    assert len(qs)==9 and report["initial_score"]==100 and not report["weak_concepts"]
+    assert len(report["strong_concepts"]) == 4
 
 
 def test_uncertain(client):
     report,qs = run(client,TOPICS[0],lambda i,q:(False,"skip"))
-    assert len(qs)==8 and not report["total_questions"] and not report["root_causes"]
+    assert len(qs)==12 and not report["total_questions"] and not report["root_causes"]
 
 
 def test_contradiction(client):
@@ -140,5 +141,327 @@ def test_failed_provider_and_invalid_math(client, monkeypatch):
 
 
 def test_multiple_gaps(client):
-    report,_ = run(client,TOPICS[0],lambda i,q:(False,"trap"))
+    report,_ = run(client,TOPICS[0],lambda i,q:(True,"sound") if q["concept"]=="equal_parts" else (False,"trap"))
     assert report["root_causes"] == ["unit_fractions","numerator_comparison"]
+
+
+def custom_request():
+    return dict(subject_id="custom", topic="Python recursion", level="Beginner",
+                difficulty="easy", confidence=3, objective="Trace simple calls", consent=True)
+
+
+def generated_plan():
+    from app.diagnosis.curriculum.generated import Generation
+
+    def course(name, questions):
+        return dict(name=name, description="Explain "+name, principle="Check "+name,
+                    misconception="Ignore "+name, practice="Draw "+name,
+                    questions=[dict(prompt=prompt, answer="Yes", distractors=["No", "Depends"])
+                               for prompt in questions])
+
+    return Generation.model_validate(dict(assessment=dict(
+        subject="Computer Science",
+        target=course("Python recursion", ["Can a function call itself?", "Can recursion replace a loop?",
+                                         "Can a call return a string?", "Can recursion run out of stack?",
+                                         "Can recursion traverse a tree?"]),
+        prerequisites=[course("Base cases", ["Can a base case stop recursion?", "Can zero be a base case?"]),
+                       course("Function calls", ["Can calls take arguments?", "Can a function return a value?"])]
+    )))
+
+
+def test_custom_diagnosis(client, monkeypatch):
+    from app.core.database import engine
+    from app.diagnosis import models as m
+    from sqlalchemy import select
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("LLM_MODEL", "test")
+    assert client.get(P+"/subjects").json()[-1]["ai_provider"] == "OpenAI"
+    with patch("app.core.provider.review", return_value=generated_plan()) as generate:
+        response = client.post(P+"/sessions", json=custom_request())
+        assert response.status_code == 201
+        generate.assert_called_once()
+        assert generate.call_args.args[1] == dict(topic="Python recursion", level="Beginner",
+                                                   difficulty="easy", goal="Trace simple calls")
+    # Further requests must be independent of both provider availability and process state.
+    monkeypatch.setenv("LLM_API_KEY", "")
+    engine.dispose()
+    sid = response.json()
+    started = client.post(P+"/assessment/start", json=sid).json()
+    assert started["topic_name"] == "Python recursion"
+    path = P+"/assessment/"+started["assessment_id"]
+    seen = set()
+    for i in range(7):
+        q = client.get(path+"/next").json()
+        assert q == client.get(path+"/next").json()
+        assert "expected" not in q and "concept" not in q and len(q["options"]) == 3
+        assert q["question_id"] not in seen
+        seen.add(q["question_id"])
+        reasons = [r for r in q["reasons"] if r.startswith("Ignore" if i<3 else "Check")]
+        data = dict(submission_id=str(uuid4()), revision=i, question_id=q["question_id"],
+                    answer="No" if i<3 else "Yes", reasoning=reasons[0], confidence=4)
+        res = client.post(path+"/answer", json=data)
+        assert res.status_code==200, res.text
+    report = client.post(P+"/reports/generate",json={"assessment_id":started["assessment_id"]}).json()
+    assert report["subject"]=="Computer Science" and report["topic_name"]=="Python recursion"
+    assert report["initial_score"]==57.14 and len(report["root_causes"])==1
+    assert report["weak_concepts"][0]["concept_name"]=="Base cases"
+    assert report["strong_concepts"][0]["concept_name"]=="Function calls"
+    assert report["misconceptions"][0]["misconception"]=="Ignore Base cases"
+    assert report["recommended_focus"]==report["root_causes"]
+    assert client.get(P+"/reports/"+report["diagnosis_id"]).json()==report
+    graph = client.get(P+"/graph/"+sid["session_id"]).json()
+    assert graph["details"][report["root_causes"][0]]["name"]=="Base cases"
+    with engine.connect() as db:
+        assert db.scalar(select(m.catalog.c.name).where(m.catalog.c.id==report["topic_id"]))=="Python recursion"
+    assert set(BANK).isdisjoint(seen)
+    assert all(t["id"] in TOPICS for t in client.get(P+"/topics").json())
+    client.headers["Authorization"]="Bearer "+client.post("/api/v1/auth/guest").json()["access_token"]
+    assert client.get(path+"/next").status_code==404
+    assert client.get(P+"/reports/"+report["diagnosis_id"]).status_code==404
+    assert client.post(P+"/assessment/start",json=sid).status_code==404
+
+
+def test_custom_requires_consent_and_provider(client, monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "")
+    with patch("app.core.provider.review") as review:
+        for override in ({"topic":"  "}, {"consent":False}, {"topic_id":"fraction_comparison"}):
+            assert client.post(P+"/sessions",json={**custom_request(),**override}).status_code==422
+        assert client.post(P+"/sessions",json=custom_request()).status_code==503
+        review.assert_not_called()
+        monkeypatch.setenv("LLM_PROVIDER", "openai")
+        monkeypatch.setenv("LLM_API_KEY", "test")
+        monkeypatch.setenv("LLM_MODEL", "test")
+        review.return_value=None
+        assert client.post(P+"/sessions",json=custom_request()).status_code==503
+        review.return_value=generated_plan().model_copy(update={"assessment":None})
+        assert client.post(P+"/sessions",json=custom_request()).status_code==422
+    assert begin(client,TOPICS[0])
+
+
+def test_generated_bank_validation():
+    from app.diagnosis.curriculum.generated import Generation
+    from pydantic import ValidationError
+    for error in ["duplicate_option", "duplicate_prompt", "missing_skill", "invalid_reason"]:
+        plan = generated_plan().model_dump()
+        quiz = plan["assessment"]
+        questions = quiz["target"]["questions"]
+        if error == "duplicate_option":
+            questions[0]["distractors"][0] = " YES "
+        elif error == "duplicate_prompt":
+            questions[1]["prompt"] = questions[0]["prompt"]
+        elif error == "missing_skill":
+            quiz["prerequisites"].pop()
+        else:
+            quiz["target"]["principle"] = quiz["target"]["misconception"]
+        with pytest.raises(ValidationError):
+            Generation.model_validate(plan)
+
+
+@pytest.mark.parametrize("vendor", ["openai", "openrouter", "custom"])
+def test_generation_sdk_flow(client, monkeypatch, vendor):
+    import httpx
+    monkeypatch.setenv("LLM_PROVIDER", vendor)
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("LLM_MODEL", "nvidia/nemotron-3.5-lightning:free" if vendor=="openrouter" else "model")
+    monkeypatch.setenv("LLM_BASE_URL", "https://example.invalid/v1")
+
+    async def send(request, **kwargs):
+        payload = json.loads(request.content)
+        assert "Python recursion" in payload["messages"][1]["content"]
+        if vendor!="custom":
+            assert payload["response_format"]["type"]=="json_schema"
+        return httpx.Response(200, request=request, json={
+            "id":"chatcmpl-test", "created":1, "model":"model", "object":"chat.completion",
+            "choices":[{"index":0,"finish_reason":"stop","message":{
+                "role":"assistant","content":generated_plan().model_dump_json()
+            }}]})
+
+    with patch.object(httpx.AsyncClient, "send", side_effect=send) as call:
+        response = client.post(P+"/sessions",json=custom_request())
+        assert response.status_code == 201
+        call.assert_called_once()
+
+
+@pytest.fixture()
+def routed_model(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("LLM_API_KEY", "private-test-key")
+    monkeypatch.setenv("LLM_MODEL", "nvidia/nemotron-3.5-lightning:free")
+
+
+@pytest.mark.parametrize("first", ["invalid", "length", "unsupported", "busy"])
+def test_generation_recovers_once(client, routed_model, first):
+    import httpx
+    formats = []
+
+    async def send(request, **kwargs):
+        payload = json.loads(request.content)
+        formats.append(payload["response_format"]["type"])
+        initial = len(formats) == 1
+        if initial and first in {"unsupported", "busy"}:
+            return httpx.Response(400 if first == "unsupported" else 503, request=request,
+                                  json={"error": {"message": "provider error"}})
+        content = "{}" if initial else generated_plan().model_dump_json()
+        finish = "length" if initial and first == "length" else "stop"
+        return httpx.Response(200, request=request, json={
+            "id": "test", "created": 1, "model": "test", "object": "chat.completion",
+            "choices": [{"index": 0, "finish_reason": finish,
+                         "message": {"role": "assistant", "content": content}}]})
+
+    with patch.object(httpx.AsyncClient, "send", side_effect=send):
+        response = client.post(P+"/sessions", json=custom_request())
+    assert response.status_code == 201
+    assert formats == ["json_schema", "json_object" if first == "unsupported" else "json_schema"]
+
+
+@pytest.mark.parametrize("failure,status,reason,attempts", [
+    (401, 503, "credentials", 1), (429, 429, "rate_limit", 1),
+    ("embedded", 429, "rate_limit", 1), ("malformed", 502, "invalid_output", 2),
+    ("timeout", 504, "timeout", 2), ("read_timeout", 504, "timeout", 2),
+    ("blocked", 422, "refused", 1),
+])
+def test_generation_errors(client, routed_model, failure, status, reason, attempts, caplog):
+    import httpx
+    from sqlalchemy import func, select
+    from app.core.database import engine
+    from app.diagnosis import models as m
+
+    def counts():
+        with engine.connect() as db:
+            return [db.scalar(select(func.count()).select_from(t)) for t in (m.sessions, m.questions)]
+
+    async def send(request, **kwargs):
+        if failure == "read_timeout":
+            raise httpx.ReadTimeout("private-data", request=request)
+        if failure == "timeout":
+            raise TimeoutError("private-data")
+        if isinstance(failure, int) or failure == "embedded":
+            return httpx.Response(200 if failure == "embedded" else failure, request=request,
+                                  json={"error": {"message": "private-data", "code": 429}})
+        finish = "content_filter" if failure == "blocked" else "stop"
+        return httpx.Response(200, request=request, json={
+            "id": "test", "created": 1, "model": "test", "object": "chat.completion",
+            "choices": [{"index": 0, "finish_reason": finish,
+                         "message": {"role": "assistant", "content": "private-data"}}]})
+
+    before = counts()
+    with patch.object(httpx.AsyncClient, "send", side_effect=send) as call:
+        response = client.post(P+"/sessions", json=custom_request())
+    assert response.status_code == status
+    assert call.call_count == attempts
+    assert f"reason={reason}" in caplog.text
+    for secret in ("private-data", "private-test-key", custom_request()["topic"]):
+        assert secret not in response.text + caplog.text
+    assert counts() == before
+
+
+@pytest.mark.parametrize("correct,reason,score", [
+    (True, "I’m unsure", 70), (True, "Unreviewed text", 70), (False, "I’m unsure", 0)
+])
+def test_custom_answer_only_evidence(client, routed_model, correct, reason, score):
+    with patch("app.core.provider.review", return_value=generated_plan()) as generate:
+        sid = client.post(P+"/sessions", json=custom_request()).json()
+        start = client.post(P+"/assessment/start", json=sid).json()
+        assert start["budget"] == 12
+        path = P+"/assessment/"+start["assessment_id"]
+        for i in range(7):
+            q = client.get(path+"/next").json()
+            data = dict(submission_id=str(uuid4()), revision=i, question_id=q["question_id"],
+                        answer="Yes" if correct else "No", reasoning=reason, confidence=1)
+            res = client.post(path+"/answer", json=data)
+            assert res.json()["state"] == ("in_progress" if i < 6 else "ready_for_report")
+        generate.assert_called_once()
+    graph = client.get(P+"/graph/"+sid["session_id"]).json()
+    assert sorted(v["scored"] for v in graph["details"].values()) == [2, 2, 3]
+    assert all(v["answer_only"] == v["scored"] for v in graph["details"].values())
+    assert all(node["mastery_score"] == score for node in graph["nodes"])
+    assert graph["misconceptions"] == []
+
+
+@pytest.mark.parametrize("outcome", ["valid", "duplicate", "offline", "changed_provider"])
+def test_custom_skip_replacement(client, routed_model, monkeypatch, outcome):
+    from app.core.provider import GenerationError
+    from app.diagnosis.curriculum.generated import FollowUps
+
+    with patch("app.core.provider.review", return_value=generated_plan()):
+        sid = client.post(P+"/sessions", json=custom_request()).json()
+    start = client.post(P+"/assessment/start", json=sid).json()
+    path = P+"/assessment/"+start["assessment_id"]
+    if outcome == "changed_provider":
+        monkeypatch.setenv("LLM_PROVIDER", "groq")
+    prompt = "Can zero be a base case?" if outcome == "duplicate" else "Can an empty list be a base case?"
+    follow = FollowUps.model_validate({"questions": [dict(skill="Base cases", prompt=prompt,
+                                                        answer="Yes", distractors=["No", "Unknown"])]})
+    seen = set()
+    with patch("app.core.provider.review", return_value=follow) as generate:
+        if outcome == "offline":
+            generate.side_effect = GenerationError("timeout")
+        for i in range(12):
+            q = client.get(path+"/next").json()
+            assert q["question_id"] not in seen
+            seen.add(q["question_id"])
+            if i == 7:
+                assert q["prompt"] == prompt and "expected" not in q
+            data = dict(submission_id=str(uuid4()), revision=i, question_id=q["question_id"],
+                        answer=None if i == 1 else "Yes", skipped=i == 1,
+                        reasoning="private student text", confidence=3)
+            res = client.post(path+"/answer", json=data)
+            assert res.status_code == 200
+            assert client.post(path+"/answer", json=data).json() == res.json()
+            if res.json()["state"] == "ready_for_report":
+                break
+        if outcome == "changed_provider":
+            generate.assert_not_called()
+        else:
+            generate.assert_called_once()
+            assert "private student text" not in str(generate.call_args)
+    assert len(seen) == (8 if outcome == "valid" else 7)
+    report = client.post(P+"/reports/generate", json={"assessment_id": start["assessment_id"]}).json()
+    graph = client.get(P+"/graph/"+sid["session_id"]).json()
+    assert report["knowledge_graph"]["nodes"] == graph["nodes"]
+    assert report["total_questions"] == len(seen)-1
+    detail = next(d for d in graph["details"].values() if d["name"] == "Base cases")
+    assert detail["skipped"] == 1
+    assert detail["scored"] == (2 if outcome == "valid" else 1)
+    assert sum(n["status"] == "unknown" for n in graph["nodes"]) == (0 if outcome == "valid" else 1)
+
+
+def test_repeated_skips_stay_bounded(client, routed_model):
+    from app.diagnosis.curriculum.generated import FollowUps
+
+    def fill(instructions, payload, schema, **kwargs):
+        assert schema is FollowUps
+        assert [s["skill"] for s in payload["skills"]] == ["Base cases", "Function calls", "Python recursion"]
+        return FollowUps.model_validate({"questions": [
+            dict(skill=item["skill"], prompt=f"Extra question {i}?", answer="Yes",
+                 distractors=["No", "Depends"]) for i, item in enumerate(payload["skills"])]})
+
+    with patch("app.core.provider.review", return_value=generated_plan()):
+        sid = client.post(P+"/sessions", json=custom_request()).json()
+    started = client.post(P+"/assessment/start", json=sid).json()
+    path = P+"/assessment/"+started["assessment_id"]
+    seen = set()
+    with patch("app.core.provider.review", side_effect=fill) as generate:
+        for i in range(12):
+            q = client.get(path+"/next").json()
+            assert q["question_id"] not in seen
+            seen.add(q["question_id"])
+            res = client.post(path+"/answer", json=dict(
+                submission_id=str(uuid4()), revision=i, question_id=q["question_id"], confidence=3,
+                skipped=i>0, answer=None if i else "Yes", reasoning="I’m unsure"))
+            assert res.json()["state"] == ("in_progress" if i<11 else "ready_for_report")
+        generate.assert_called_once()
+    report = client.post(P+"/reports/generate", json={"assessment_id": started["assessment_id"]}).json()
+    assert report["total_questions"] == 1 and report["initial_score"] == 100
+    assert all(n["mastery_score"] is None for n in report["knowledge_graph"]["nodes"])
+    assert not report["weak_concepts"] and not report["misconceptions"]
+
+
+def test_legacy_evidence_keeps_saved_interpretation():
+    from app.diagnosis.agents.workflow import summaries
+    entries = [dict(concept=TOPICS[0], correct=True, value=None, label="unsure", weight=1)
+               for _ in range(2)]
+    report, details = summaries(TOPICS[0], entries)
+    assert details[TOPICS[0]]["scored"] == 0
+    assert report["knowledge_graph"]["nodes"][-1]["status"] == "unknown"

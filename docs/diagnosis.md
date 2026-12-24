@@ -1,5 +1,13 @@
 # ConceptTrace AI | Aaditya’s diagnosis build guide
 
+## Diagnose a topic from any subject
+
+Open **Start diagnosis → Any topic**. Try a specific topic such as “Python recursion” or “English past tense”. Set the level, difficulty and optional goal, confirm the provider disclosure and click **Create assessment**. The server uses the root `.env` provider configuration. The generation request sends only the topic, goal, level and difficulty. Avoid personal information. The provider generates an answer key that can contain errors. Check important conclusions against a trusted source.
+
+For temporary provider failures or incomplete questions, the server can make one more request to the same provider within a total of 150 seconds. If generation still fails, use **Try again** to keep your inputs. For a rate limit, wait before retrying. If the session was saved but starting the quiz failed, retrying with the same settings reuses the saved questions. Server warnings show the provider, attempt, failure category and upstream status without recording the topic or model response.
+
+A custom assessment normally uses seven questions and built-in maths uses nine. Skips can extend either to twelve. Teachers and developers can inspect the [custom session contract](../contracts/api-contract.md#any-topic). The same report passes to the learning module. The built-in maths demonstration still works if the model is unavailable. On a provider change restart the backend. After editing the preview source, restart the preview or rebuild it to refresh the copied files in `.run/`.
+
 For a walkthrough of the current code, read [How Aaditya’s diagnosis module works](diagnosis-explained.md). It explains the design decisions, follows one assessment through the system and identifies what still needs integration.
 
 ## Run the implementation
@@ -86,7 +94,7 @@ The [Devpost overview](https://constructed-2026.devpost.com/) lists students age
 | Day in India | Aaditya’s build order | End-of-day check |
 |---|---|---|
 | 23 Dec | Verify prototype, agree on IDs and report, set up FastAPI, PostgreSQL, authentication and migrations | Both developers can read one agreed sample. Guest identity survives refresh. |
-| 24 Dec | Seed fraction questions, build onboarding and assessment pages, persist attempts, implement exact grading | A browser completes five questions and reloads the same assessment without AI. |
+| 24 Dec | Seed fraction questions, build onboarding and assessment pages, persist attempts, implement exact grading | A browser completes nine questions and reloads the same assessment without AI. |
 | 25 Dec | Add reasoning analysis, adaptive probes, graph traversal and evidence scoring | A wrong rule, a slip and an unsure answer produce different paths. |
 | 26 Dec | Render interactive graph, save immutable reports, deploy API and test real handoff | One deployed guest reaches the roadmap with the saved report ID. |
 | 27 Dec | Run labelled cases and optional pilot, fix failures, test another guest and provider outage | Results table and known limitations are ready. |
@@ -389,14 +397,14 @@ Select the first applicable branch, choosing an unused, relevant item each time.
 
 | Observation | Next action |
 |---|---|
-| Eight items reached or no eligible unused item | Finish and mark unsupported findings unknown. |
+| Twelve items reached or no eligible unused item | Finish and mark unsupported findings unknown. |
 | Correct choice with contradictory explanation | Give a counterexample. A learner who picked 3/5 over 4/8 because “smaller denominator always wins” should next compare 1/6 and 2/8. The larger fraction is 2/8. |
 | Wrong answer with a specific faulty rule | Probe the corresponding direct prerequisite. A repeated error prompts a simpler check or a different prerequisite to rule out competing explanations. |
 | Sound method with calculation error | Ask a parallel computation before diagnosing a concept gap. |
 | Skip, insufficient evidence or confidence 1–2 | Use a clarification or equivalent item. Keep the learner’s self-rating separate from evidence strength. |
 | Correct with sound reasoning | Increase difficulty or check transfer with a fresh example. |
 
-After five items, finish early if the target has repeated consistent evidence or a suspected weakness has independent confirmation and the main competing explanation has been checked. Otherwise continue up to eight. Apply this stopping rule before requesting another item. A skip consumes one presentation. Never repeat a question to manufacture support.
+Aim for three graded answers on the target and two per prerequisite, including indirect prerequisites. Use saved questions first. After skips, a custom session may request one batch of replacement questions from the original provider. Stop at 12 presentations or when no eligible item remains. Never repeat a question to manufacture support.
 
 ### A6 · Calculate scores and select the earliest supported weakness
 
@@ -404,7 +412,7 @@ Keep the initial accuracy and per-concept estimate separate. Proposed scoring ru
 
 - **Initial score** equals 100 × objectively correct answers divided by objectively graded answers. Count skipped and free-text-only items separately. Set `total_questions` to the number graded under this proposal. If none were graded, keep the required numeric type by setting both counts and `initial_score` to 0. Agree that `total_questions = 0` means “No score yet” and exclude these reports from percentage comparisons.
 - **Concept estimate** equals 100 × Σ(weight × evidence value) / Σ(weight). Start all weights at 1. Score the primary skill tested by that item. Avoid assigning a wrong comparison to every ancestor.
-- Use 1.0 for correct and sound, 0.7 for correct and incomplete, 0.4 for incorrect with a sound method, 0.3 for correct with contradictory reasoning and 0 for an incorrect conceptual rule. Exclude unreviewed or insufficient reasoning from this estimate. Objective accuracy still counts valid graded answers.
+- Use 1.0 for correct and sound, 0.7 for correct and incomplete, 0.4 for incorrect with a sound method, 0.3 for correct with contradictory reasoning and 0 for an incorrect conceptual rule. For an unsure or unreviewed explanation use answer-only evidence, 0.7 when correct and 0 otherwise. Exclude skipped questions. Objective accuracy still counts valid graded answers.
 - With fewer than two distinct scored items, show unknown. Otherwise use strong at 80 or above, developing from 50 to below 80 and needs review below 50. Compare before rounding. Treat these thresholds as provisional. Two consistent observations can support medium confidence. Require at least three consistent observations for high confidence. Conflicting evidence calls for clarification and lower confidence.
 - Filter to supported needs-review concepts in the topic graph. Keep a root candidate only if it has no other supported weak ancestor. Preserve independent roots in prerequisite order. Never infer that an untested ancestor is weak. Require two matching attempts for a named misconception and reference their IDs. Use “possible gap” where the cause remains uncertain.
 - Save the full prerequisite order separately from recommended focus. Focus contains supported priorities in teaching order. If no weakness is supported, return empty arrays and distinguish strong evidence from insufficient evidence on screen.
@@ -420,8 +428,10 @@ Use equal wholes for all fraction questions. Supply explicit reasoning choices s
 | 3. Compare 1/4 and 1/9 | 1/9 because 9 is bigger | Incorrect. Confirm the same rule with swapped answer position. |
 | 4. Compare 5/8 and 3/8 | 5/8 because the pieces are equal and there are more | Correct. Check whether the learner reliably compares numerators. |
 | 5. Compare 2/7 and 4/7 | 4/7 for the same reason | Correct. Second independent counting success. |
+| 6–7. Check equal parts | No, then 5 and 5 cm | Two correct answers with the equal-size rule. |
+| 8–9. Check the target again | 3/5, then 4/7 | Two sound comparisons using equal-sized parts. |
 
-Expected output is **2/5 correct, 40% initial accuracy, unit fractions 0/100, numerator comparison 100/100**. Equal parts remains untested. Explain the distinction to the learner in plain language. “You compared counts correctly when the pieces matched. When each fraction was one piece, you chose the smaller piece twice. Start by checking what happens to one piece as the number of cuts increases.”
+Expected output is **6/9 correct, 66.67% initial accuracy, unit fractions 0/100, numerator comparison 100/100 and equal parts 100/100**. Explain the distinction to the learner in plain language. “You compared counts correctly when the pieces matched. When each fraction was one piece, you chose the smaller piece twice. Start by checking what happens to one piece as the number of cuts increases.”
 
 ## 7. Build your Next.js screens
 
@@ -431,7 +441,7 @@ Use the existing shared design tokens, light background, indigo actions, teal ac
 |---|---|---|
 | `/` | Landing component with the tagline, one interactive fraction preview, three steps, **Start diagnosis** and **Try demo**. Demo presets a beginner fraction session. | A guest can begin without creating a password. Preview clicks never count as assessment evidence. |
 | `/diagnose` | Subject and topic from the API, level, difficulty, confidence and objective. Save preferences through session creation. | Topic changes reset incompatible choices. Prevent duplicate starts. |
-| `/diagnose/assessment?assessmentId=…` | Render MCQ, number, explanation and faulty-step variants, reasoning, confidence slider, unsure and submit. Show “Question 3 of up to 8”. | Restore using status and next on refresh. Disable submit in flight, retain draft on failure and reset only on acceptance. |
+| `/diagnose/assessment?assessmentId=…` | Render MCQ, number, explanation and faulty-step variants, reasoning, confidence slider, unsure and submit. Show “Question 3 of up to 12”. | Restore using status and next on refresh. Disable submit in flight, retain draft on failure and reset only on acceptance. |
 | `/diagnose/analysis?assessmentId=…` | Check status. Generate the report once when ready and resume an existing report by ID. | A lost response can be retried safely. Show real progress and a retry action. |
 | `/diagnose/graph?sessionId=…` | Interactive prerequisite graph with details on selection. Reuse it inside the report. | Each arrow leads from prerequisite to dependent. A keyboard-accessible list presents the same findings. |
 | `/diagnose/report?diagnosisId=…` | Read the saved snapshot, show overview, accuracy, strengths, gaps, possible misconception, attempt evidence, ordered focus and final button. | Refresh preserves the report. A different guest gets no private content. |
@@ -482,7 +492,7 @@ Open [the shared frontend](http://localhost:3000/). Use the configured API base,
 |---|---|
 | `test_grading.py` | Nine prototype answers, equivalent rationals, negatives, valid equation solutions, malformed syntax and zero denominators. Model output cannot change a grade. |
 | `test_graph.py` | Missing concept, cycle rejection, ancestor direction, independent branches, stable ordering and untested ancestors. |
-| `test_workflow.py` | Worked run, correct answer with wrong reasoning, calculation slip, all unsure, difficult follow-up, repeated error, no repeats and eight-item stop. Mock provider timeout and invalid JSON. |
+| `test_workflow.py` | Worked run, correct answer with wrong reasoning, calculation slip, all unsure, difficult follow-up, repeated error, no repeats and twelve-item stop. Mock provider timeout and invalid JSON. |
 | `test_scoring.py` | One observation remains unknown, thresholds at 50 and 80, weighted mean, zero evidence, contradictory signals and no false root. |
 | `test_api.py` | Two independent guests, missing token, expired token, duplicate submission, simultaneous stale answer, refresh, premature generation and immutable repeated retrieval. |
 | `test_contract.py` | Validate real report and agreed samples. Reject invalid UUIDs, unknown IDs, dangling graph edges, mismatched counts, foreign attempts and unsupported versions. |

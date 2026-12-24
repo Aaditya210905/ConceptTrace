@@ -105,3 +105,17 @@
   .ct .workspace .between{flex-wrap:wrap}
   .ct .workspace .primary{max-width:100%}
 }
+
+.ct .modes{display:flex;gap:5px;padding:5px;background:#f1f1f8;border-radius:14px}
+.ct .modes button{flex:1;border-radius:10px;font-weight:600;padding:10px 4px;color:var(--soft)}
+.ct .modes button[aria-pressed=true]{color:var(--primary);background:white;box-shadow:0 2px 6px #30256718}
+.ct .suggestions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.ct .suggestions button{font-size:13px;padding:5px 10px;border-radius:20px;background:#f3f1ff;color:#5139b4}
+.ct .suggestions button:hover{background:#e8e3ff}
+.ct .workspace .consent{display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:400;color:#575c73}
+.ct .consent input{accent-color:var(--primary);flex-shrink:0;margin:4px 0}
+.ct .workspace .written{flex-direction:column}
+.ct .workspace .written button{padding:14px 16px;text-align:left;font-size:16px}
+.ct .workspace{overflow-wrap:anywhere}
+.ct .workspace .react-flow__node{font-size:12px;line-height:1.2;padding:8px}
+.ct .setupFields:disabled{opacity:.65}

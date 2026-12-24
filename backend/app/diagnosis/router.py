@@ -12,6 +12,7 @@ from ..core.provider import provider_name
 from ..contracts.diagnosis_report import DiagnosisReport
 from . import models as m, schemas, service
 from .agents.workflow import summaries
+from .curriculum import generated
 from .curriculum.bank import BANK, CATALOG, TOPICS, public_question
 from .repository import owned, history, get_owned_report
 
@@ -21,7 +22,8 @@ User = Annotated[UUID, Depends(actor)]
 
 @router.get("/subjects")
 def subjects():
-    return [{"id": "mathematics", "name": "Mathematics"}]
+    return [{"id": "mathematics", "name": "Mathematics"},
+            {"id": "custom", "name": "Any topic", "ai_provider": provider_name()}]
 
 
 @router.get("/topics")
@@ -30,9 +32,19 @@ def topics(subject_id: str = "mathematics"):
 
 
 @router.post("/sessions", status_code=201)
-def session(data: schemas.Preferences, user: User):
-    sid, now = uuid4(), datetime.now(UTC)
+def session(data: schemas.Preferences | schemas.CustomPreferences, user: User):
+    sid = uuid4()
+    prefs = data.model_dump()
+    curriculum = None
+    if isinstance(data, schemas.CustomPreferences):
+        # No database connection is held while the provider generates the assessment.
+        topic_id, curriculum = generated.generate(data, sid)
+        prefs.update(topic_id=topic_id, topic_name=curriculum.catalog[topic_id]["name"],
+                     concept_ids=list(curriculum.catalog), generation_provider=provider_name())
+    now = datetime.now(UTC)
     with engine.begin() as db:
+        if curriculum is not None:
+            generated.save(db, curriculum)
         if not db.scalar(select(m.profiles.c.id).where(m.profiles.c.id == user)):
             try:
                 with db.begin_nested():
@@ -41,7 +53,7 @@ def session(data: schemas.Preferences, user: User):
                 if not db.scalar(select(m.profiles.c.id).where(m.profiles.c.id == user)):
                     raise
         db.execute(m.sessions.insert().values(id=sid, created_at=now, owner_id=user,
-                   topic_id=data.topic_id, payload=data.model_dump()))
+                   topic_id=prefs["topic_id"], payload=prefs))
     return {"session_id": sid}
 
 
@@ -52,8 +64,12 @@ def start(data: schemas.Start, user: User):
             m.sessions.c.id == data.session_id, m.sessions.c.owner_id == user))
         if not prefs:
             raise HTTPException(404, "Session not found")
-        keys = [key for key,q in BANK.items() if q["concept"] == prefs["topic_id"]]
-        first = keys[["easy", "medium", "hard"].index(prefs["difficulty"])]
+        if prefs["subject_id"] == "custom":
+            # The generated bank already reflects the requested difficulty.
+            first = f'{prefs["topic_id"]}_q0'
+        else:
+            keys = [key for key,q in BANK.items() if q["concept"] == prefs["topic_id"]]
+            first = keys[["easy", "medium", "hard"].index(prefs["difficulty"])]
         try:
             with db.begin_nested():
                 db.execute(m.assessments.insert().values(id=uuid4(), created_at=datetime.now(UTC),
@@ -75,7 +91,8 @@ def question(aid: UUID, user: User):
         row = owned(db, user, assessment_id=aid)
         if not row.current:
             return service.status(row)
-        return {**public_question(BANK[row.current], row.revision), "ai_provider": provider_name()}
+        bank = generated.load(db, row.payload).questions
+        return {**public_question(bank[row.current], row.revision), "ai_provider": provider_name()}
 
 
 @router.post("/assessment/{aid}/answer")
@@ -87,7 +104,7 @@ def submit(aid: UUID, data: schemas.Submission, user: User):
 def graph(session_id: UUID, user: User):
     with engine.connect() as db:
         row = owned(db, user, session_id=session_id)
-        result, details = summaries(row.topic_id, history(db, row.id))
+        result, details = summaries(row.topic_id, history(db, row.id), generated.load(db, row.payload))
         return {**result["knowledge_graph"], "details": details, "root_causes": result["root_causes"],
                 "topic_id": row.topic_id, "diagnosis_id": row.diagnosis_id,
                 "misconceptions": result["misconceptions"]}

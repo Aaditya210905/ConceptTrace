@@ -18,7 +18,11 @@ try {
     ['1/8','A larger denominator always makes a larger fraction.'],
     ['1/9','A larger denominator always makes a larger fraction.'],
     ['5/8','With equal pieces, more pieces give a larger amount.'],
-    ['4/7','With equal pieces, more pieces give a larger amount.']
+    ['4/7','With equal pieces, more pieces give a larger amount.'],
+    ['No','Each share must be the same size.'],
+    ['5 and 5 cm','Each share must be the same size.'],
+    ['3/5','I compared both amounts using equal-sized parts.'],
+    ['4/7','I compared both amounts using equal-sized parts.']
   ]
   for (const [i,[answer,reason]] of choices.entries()){
     await button(answer).waitFor()
@@ -28,10 +32,12 @@ try {
     await button('Submit answer').click()
   }
   await page.getByText('Start with unit fractions').waitFor()
-  await page.getByText('40%',{exact:true}).waitFor()
+  await page.getByText('66.67%',{exact:true}).waitFor()
   const url=page.url()
   await page.reload()
   await page.locator('.react-flow__node').first().waitFor()
+  assert.equal(await page.locator('.react-flow__node').count(),4)
+  assert.equal(await page.getByText(/Need more evidence/).count(),0)
   await page.waitForTimeout(500)
   await page.screenshot({path:'report.png',fullPage:true})
   const link=page.getByRole('link',{name:'Start Personalized Learning'})

@@ -1,5 +1,31 @@
 # Diagnosis v1 handoff
 
+## Any topic
+
+`GET /api/v1/diagnosis/subjects` includes a `custom` option. Its `ai_provider` field is the display name of the configured provider, or null when unavailable. The built-in Mathematics topic list remains available offline. Private generated topics never appear in public lists.
+
+With the same bearer token used for the other diagnosis requests, submit this example to `POST /api/v1/diagnosis/sessions` after the learner opts in.
+
+```json
+{
+  "subject_id": "custom",
+  "topic": "Python recursion",
+  "level": "Beginner",
+  "difficulty": "easy",
+  "objective": "Understand base cases",
+  "confidence": 3,
+  "consent": true
+}
+```
+
+The server asks the configured model for a target, two prerequisites and nine question candidates. It validates the structure, then saves the curriculum and session together. Continue with `/assessment/start` using the returned session ID. A malformed topic or refusal returns 422. Provider rate limits return 429, invalid or incomplete model output returns 502, configuration or availability issues return 503 and timeouts return 504. The server can retry generation once within a shared 150-second budget. A failed generation saves no partial assessment. Consent for reviewing subsequent free-text answers remains separate.
+
+Assessments aim for three graded answers on the target and two on every prerequisite, including indirect prerequisites. The hard limit is 12 presentations. After skips, the server uses unseen saved items first. A newly created custom session can request one batch of replacements from its original provider. The request includes skill names, rules, existing prompts and level. Student answers and explanations are excluded. If replacements fail, grading and report generation still work.
+
+Graph details include `attempts`, `scored`, `correct`, `skipped` and `answer_only` per skill. The last count includes graded answers used for mastery without a reviewed explanation. Skips earn no score. A skill needs two scored observations. Stored reports remain unchanged.
+
+Generated concepts have opaque IDs beginning with `ai_`, scoped to a single session. Never parse the ID as a title or assume it exists in the static JSON catalog. The v1 report still includes the inferred subject, topic name and names of strong and weak concepts. For all node names and descriptions use the owner's `GET /api/v1/diagnosis/graph/{session_id}` response, keyed by `details[concept_id]`. The assessment status includes `topic_name` for custom sessions. The roadmap link and the report schema are unchanged.
+
 Aaditya produces a saved [DiagnosisReport](../backend/app/contracts/diagnosis_report.py). Review the [schema](diagnosis-report.schema.json), [synthetic example](sample-diagnosis.json) and [catalog](concept-catalog.json) together before freezing v1. The example UUIDs are illustrative and cannot open a live report.
 
 ## Consumer boundary
