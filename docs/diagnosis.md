@@ -2,11 +2,11 @@
 
 ## Diagnose a topic from any subject
 
-Open **Start diagnosis → Any topic**. Try a specific topic such as “Python recursion” or “English past tense”. Set the level, difficulty and optional goal, confirm the provider disclosure and click **Create assessment**. The server uses the root `.env` provider configuration. The generation request sends only the topic, goal, level and difficulty. Avoid personal information. The provider generates an answer key that can contain errors. Check important conclusions against a trusted source.
+Open **Start diagnosis** and type the topic or question in your own words. Set the level, difficulty and optional goal. Selecting **Create assessment with AI** sends these details to the configured AI provider for questions and follow-ups. Leave out personal information. The server uses the root `.env` provider configuration. The generated answer key can contain errors. Check important conclusions against a trusted source.
 
 For temporary provider failures or incomplete questions, the server can make one more request to the same provider within a total of 150 seconds. If generation still fails, use **Try again** to keep your inputs. For a rate limit, wait before retrying. If the session was saved but starting the quiz failed, retrying with the same settings reuses the saved questions. Server warnings show the provider, attempt, failure category and upstream status without recording the topic or model response.
 
-A custom assessment normally uses seven questions and built-in maths uses nine. Skips can extend either to twelve. Teachers and developers can inspect the [custom session contract](../contracts/api-contract.md#any-topic). The same report passes to the learning module. The built-in maths demonstration still works if the model is unavailable. On a provider change restart the backend. After editing the preview source, restart the preview or rebuild it to refresh the copied files in `.run/`.
+The assessment normally uses seven questions. Skips can extend it to twelve. The model infers the subject and prerequisites from the learner’s input. A configured provider is required for new assessments. The [session contract](../contracts/api-contract.md#any-topic) and learning handoff remain unchanged. Restart the backend after changing providers. Restart or rebuild the preview after editing its source.
 
 For a walkthrough of the current code, read [How Aaditya’s diagnosis module works](diagnosis-explained.md). It explains the design decisions, follows one assessment through the system and identifies what still needs integration.
 
@@ -33,11 +33,11 @@ npm run build
 npm run start -- --hostname 127.0.0.1
 ```
 
-Visit [ConceptTrace](http://127.0.0.1:3000/) and [FastAPI docs](http://127.0.0.1:8000/docs). Click **Try demo** then **Begin as guest**. Use the [worked run](#worked-run-for-the-report-in-section-3) to reproduce the sample. The final link will reach an unimplemented route until the learning module is merged. See the [handoff](../contracts/api-contract.md).
+Visit [ConceptTrace](http://localhost:3000/) and [FastAPI docs](http://127.0.0.1:8000/docs). Click **Start diagnosis**, type a topic and choose **Create assessment with AI**. The final link reaches the learning module after integration. See the [handoff](../contracts/api-contract.md).
 
 The preview copies only the diagnosis features and routes into its ignored `.run/` shell. Edit `frontend/src` and rerun the build after changes. For development use `npm run dev` and restart that command to copy changes. The preview has its own dependencies and leaves the shared Next.js config untouched.
 
-Local startup migrates and seeds `data/diagnosis.sqlite3`. Guest tokens last up to seven days in the same tab. Use synthetic data. With no configured model or key, select an authored reason for concept scoring. Free text requires consent and an available provider. Without either, exact answer grading continues and the explanation stays unreviewed.
+Local startup migrates and seeds `data/diagnosis.sqlite3`. Guest tokens last up to seven days in the same tab. Use synthetic data. For saved assessments, selecting a listed reason works offline. Free text requires consent and an available provider. Without either, exact answer grading continues and the explanation stays unreviewed.
 
 ### Optional AI review
 
@@ -439,8 +439,8 @@ Use the existing shared design tokens, light background, indigo actions, teal ac
 
 | Route | Build | Verify |
 |---|---|---|
-| `/` | Landing component with the tagline, one interactive fraction preview, three steps, **Start diagnosis** and **Try demo**. Demo presets a beginner fraction session. | A guest can begin without creating a password. Preview clicks never count as assessment evidence. |
-| `/diagnose` | Subject and topic from the API, level, difficulty, confidence and objective. Save preferences through session creation. | Topic changes reset incompatible choices. Prevent duplicate starts. |
+| `/` | Assessment overview, three steps and **Start diagnosis**. | A guest can begin without creating a password. |
+| `/diagnose` | Free-text topic, level, difficulty, confidence, optional goal and generation consent. | Prevent empty topics and duplicate starts. Preserve the input when retrying. |
 | `/diagnose/assessment?assessmentId=…` | Render MCQ, number, explanation and faulty-step variants, reasoning, confidence slider, unsure and submit. Show “Question 3 of up to 12”. | Restore using status and next on refresh. Disable submit in flight, retain draft on failure and reset only on acceptance. |
 | `/diagnose/analysis?assessmentId=…` | Check status. Generate the report once when ready and resume an existing report by ID. | A lost response can be retried safely. Show real progress and a retry action. |
 | `/diagnose/graph?sessionId=…` | Interactive prerequisite graph with details on selection. Reuse it inside the report. | Each arrow leads from prerequisite to dependent. A keyboard-accessible list presents the same findings. |

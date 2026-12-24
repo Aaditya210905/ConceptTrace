@@ -1,5 +1,4 @@
 export type Subject = {id:string; name:string; ai_provider?:string|null}
-export type Topic = {id:string; name:string; description:string}
 export type Question = {question_id:string; revision:number; kind:string; prompt:string; options:string[]; reasons:string[]; ai_provider:string|null}
 export type Status = {state:string; topic_id:string; topic_name?:string|null; revision:number; budget:number; diagnosis_id?:string; assessment_id:string}
 export type Concept = {id:string; status:string; mastery_score:number|null}

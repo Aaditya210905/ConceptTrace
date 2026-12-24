@@ -2,7 +2,7 @@
 
 ## Any topic
 
-`GET /api/v1/diagnosis/subjects` includes a `custom` option. Its `ai_provider` field is the display name of the configured provider, or null when unavailable. The built-in Mathematics topic list remains available offline. Private generated topics never appear in public lists.
+`GET /api/v1/diagnosis/subjects` includes a `custom` option. Its `ai_provider` field is the display name of the configured provider, or null when unavailable. The student form always uses free text and does not request `/topics`. The legacy maths API remains available for compatibility. Private generated topics never appear in public lists.
 
 With the same bearer token used for the other diagnosis requests, submit this example to `POST /api/v1/diagnosis/sessions` after the learner opts in.
 

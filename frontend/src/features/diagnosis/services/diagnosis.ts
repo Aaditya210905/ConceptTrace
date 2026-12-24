@@ -26,7 +26,7 @@ async function identity(): Promise<string> {
 // Replace this adapter with the shared authenticated Axios instance at integration.
 const client = axios.create({baseURL, timeout:20000})
 client.interceptors.request.use(async config => {
-  if (!["/diagnosis/topics", "/diagnosis/subjects"].includes(config.url || "")) {
+  if (config.url !== "/diagnosis/subjects") {
     signingIn ??= identity().finally(() => { signingIn = undefined })
     config.headers.Authorization = "Bearer " + await signingIn
   }

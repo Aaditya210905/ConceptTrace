@@ -103,7 +103,7 @@ in questions. No extra keys. Use {"assessment":null} only for a refusal."""
 
 def generate(data, session_id):
     if not provider.provider_name():
-        raise HTTPException(503, "AI topic generation is off. Choose a built-in topic instead.")
+        raise HTTPException(503, "Assessment generation is unavailable. Please try again later.")
     try:
         result = provider.review(
             INSTRUCTIONS,
@@ -114,7 +114,7 @@ def generate(data, session_id):
     except provider.GenerationError as error:
         status, detail = {
             "rate_limit": (429, "The AI provider is rate-limiting requests. Wait before retrying."),
-            "timeout": (504, "The AI provider took too long. Try again or use built-in maths."),
+            "timeout": (504, "The AI provider took too long. Please try again."),
             "credentials": (503, "The AI provider rejected the server API key. Check LLM_API_KEY."),
             "credits": (503, "The AI provider reported insufficient credits. Check the provider account."),
             "access": (503, "The AI provider denied access. Check the model and provider permissions."),
@@ -126,7 +126,7 @@ def generate(data, session_id):
         }.get(error.reason, (502, "The AI returned incomplete or invalid questions. Try a narrower topic."))
         raise HTTPException(status, detail) from None
     if result is None:
-        raise HTTPException(503, "AI topic generation is unavailable. Try again later or choose built-in maths.")
+        raise HTTPException(503, "Assessment generation is unavailable. Please try again later.")
     if result.assessment is None:
         raise HTTPException(422, "Try a more specific educational topic, such as Python recursion.")
     plan = result.assessment

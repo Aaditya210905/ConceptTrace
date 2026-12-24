@@ -1,7 +1,6 @@
 "use client"
 import Link from "next/link"
-import { useState } from "react"
-import { ArrowRight, Play, GitFork, ScanSearch, Route, CircleCheck, CircleAlert, Clock3 } from "lucide-react"
+import { ArrowRight, GitFork, ScanSearch, Route, Clock3 } from "lucide-react"
 import Shell from "./Shell"
 
 const steps = [
@@ -11,34 +10,29 @@ const steps = [
 ] as const
 
 export default function Landing(){
-  const [picked,pick]=useState(0)
   return <Shell home>
     <main className="hero">
       <div className="pitch">
         <div className="eyebrow"><i/> Adaptive assessments</div>
         <h1>Find your gaps<br/>in <em>any topic.</em></h1>
-        <p>From Python recursion to the French Revolution, take a short assessment and see which skills to practice first.</p>
+        <p>Tell us what you want to learn. A short assessment helps you find the skills to practice first.</p>
         <div className="actions"><Link className="primary" href="/diagnose">Start diagnosis <ArrowRight size={18}/></Link>
-          <Link href="/diagnose?demo=1" className="outline"><Play size={15}/> Try demo</Link>
         </div>
         <div className="muted"><Clock3 size={15}/> 7–12 questions <b>·</b> No sign-up needed</div>
       </div>
-      <section className="illustration" aria-label="Interactive sample">
+      <section className="illustration" aria-label="Assessment overview">
         <div className="sample">
-          <div className="between"><span className="eyebrow">Sample question</span><span className="pill">Fractions</span></div>
-          <h2>Which fraction is larger?</h2>
-          <div className="pieces">{[6,8].map(n=><button key={n} onClick={()=>pick(n)} aria-pressed={picked===n}>
-            <svg width="78" height="78" viewBox="0 0 80 80" aria-hidden="true">
-              <circle cx="40" cy="40" r="38" fill="#e2dcff"/>
-              <path d={`M40 40 L40 2 A38 38 0 0 1 ${40+38*Math.sin(Math.PI*2/n)} ${40-38*Math.cos(Math.PI*2/n)}Z`} fill="#684ce3"/>
-              {Array.from({length:n},(_,i)=><path key={i} stroke="white" strokeWidth="2" d="M40 40V1" transform={`rotate(${i*360/n} 40 40)`}/>)}
-            </svg><span className="fraction">1<span>{n}</span></span></button>)}</div>
+          <span className="eyebrow">Your assessment</span>
+          <h2>Seven questions to start</h2>
+          <div className="breakdown" aria-hidden="true">{Array.from({length:7},(_,i)=><span key={i}/>)}</div>
+          <p><strong>3</strong> on your chosen topic</p>
+          <p><strong>4</strong> on the skills it builds on</p>
         </div>
         <div className="connector"/>
-        <div className="insight" aria-live="polite">
-          {picked===6?<CircleCheck/>:picked?<CircleAlert/>:<GitFork/>}
-          <div><strong>{picked===6?"That’s right":picked?"Check the piece size":"Unit fractions"}</strong>
-            <div>{picked?"Six equal slices give a larger piece than eight.":"Select a fraction to test your intuition."}</div></div>
+        <div className="insight">
+          <GitFork/>
+          <div><strong>Your concept map</strong>
+            <div>See how your skills connect.</div></div>
         </div>
       </section>
     </main>

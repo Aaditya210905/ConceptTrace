@@ -8,44 +8,76 @@ try {
   page.on('pageerror',e=>console.error(e.message))
   page.on('requestfailed',req=>console.error(req.url(),req.failure()))
   const button = name=>page.getByRole('button',{name,exact:true})
-  await page.goto('http://127.0.0.1:3000/')
-  await page.waitForTimeout(500)
-  await page.screenshot({path:'landing.png'})
-  await page.getByRole('link',{name:'Try demo'}).click()
-  await button('Begin as guest').click()
-  const choices=[
-    ['3/8','The larger denominator always wins.'],
-    ['1/8','A larger denominator always makes a larger fraction.'],
-    ['1/9','A larger denominator always makes a larger fraction.'],
-    ['5/8','With equal pieces, more pieces give a larger amount.'],
-    ['4/7','With equal pieces, more pieces give a larger amount.'],
-    ['No','Each share must be the same size.'],
-    ['5 and 5 cm','Each share must be the same size.'],
-    ['3/5','I compared both amounts using equal-sized parts.'],
-    ['4/7','I compared both amounts using equal-sized parts.']
-  ]
-  for (const [i,[answer,reason]] of choices.entries()){
-    await button(answer).waitFor()
-    if(i===1) await page.reload()
-    await button(answer).click()
-    await button(reason).click()
-    await button('Submit answer').click()
+  const live = process.env.SMOKE_LIVE === '1'
+  let catalogRequests = 0
+  page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/topics')) catalogRequests++})
+  if(!live){
+    let available = false
+    await page.route('**/diagnosis/subjects',route=>{
+      const ai_provider = available ? 'Test provider' : null
+      available = true
+      return route.fulfill({json:[{id:'custom',ai_provider}],headers:{'access-control-allow-origin':'*'}})
+    })
   }
-  await page.getByText('Start with unit fractions').waitFor()
-  await page.getByText('66.67%',{exact:true}).waitFor()
-  const url=page.url()
-  await page.reload()
-  await page.locator('.react-flow__node').first().waitFor()
-  assert.equal(await page.locator('.react-flow__node').count(),4)
-  assert.equal(await page.getByText(/Need more evidence/).count(),0)
-  await page.waitForTimeout(500)
-  await page.screenshot({path:'report.png',fullPage:true})
-  const link=page.getByRole('link',{name:'Start Personalized Learning'})
-  assert.equal(await link.getAttribute('href'),'/learn/roadmap?diagnosisId='+new URL(url).searchParams.get('diagnosisId'))
-  await page.setViewportSize({width:375,height:800})
-  await page.waitForTimeout(300)
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-  console.log('Passed guest, assessment, reload, report, graph, handoff URL and mobile width.')
+  await page.goto(process.env.PREVIEW_URL || 'http://localhost:3000/')
+  assert.equal(await page.getByText('Try demo').count(),0)
+  await page.locator('main').getByRole('link',{name:'Start diagnosis'}).click()
+  const topic = page.getByRole('textbox',{name:'Topic',exact:true})
+  const create = button('Create assessment with AI')
+  await topic.waitFor()
+  assert.equal(await topic.inputValue(),'')
+  assert.equal(await page.getByText(/Built-in maths|Fraction Comparison|Any topic/i).count(),0)
+  const text = 'How does recursion work in Python?'
+  if(!live){
+    await topic.fill(text)
+    await button('Check again').waitFor()
+    assert.ok(await create.isDisabled())
+    await button('Check again').click()
+    await page.getByText(/^AI receives your topic/).waitFor()
+    assert.equal(await topic.inputValue(),text)
+  }
+  await topic.fill('   ')
+  await page.locator('#generation-info').waitFor()
+  assert.equal(await page.getByRole('checkbox').count(),0)
+  assert.ok(await create.isDisabled())
+  await topic.fill(text)
+  assert.ok(await create.isEnabled())
+  assert.equal(catalogRequests,0)
+  if(!live){
+    await page.goto(new URL('/diagnose?demo=1',page.url()).href)
+    await topic.waitFor()
+    assert.equal(await topic.inputValue(),'')
+    assert.equal(await page.getByText(/Built-in maths|Fraction Comparison/i).count(),0)
+    console.log('Passed free topic entry, provider recovery and legacy demo link.')
+  } else {
+    const session = page.waitForRequest('**/diagnosis/sessions')
+    await create.click()
+    const payload = (await session).postDataJSON()
+    assert.equal(payload.subject_id,'custom')
+    assert.equal(payload.consent,true)
+    assert.equal(payload.topic,text)
+    assert.ok(!('topic_id' in payload))
+    for(let i=0;i<7;i++){
+      await page.getByText('Question '+(i+1)+' of up to 12').waitFor({timeout:i===0?180000:15000})
+      if(i===1) await page.reload()
+      await page.locator('.answer button').first().click()
+      await button('I’m unsure').click()
+      await button('Submit answer').click()
+    }
+    await page.getByText(/of 7 graded answers correct/).waitFor()
+    const url=page.url()
+    await page.reload()
+    await page.locator('.react-flow__node').first().waitFor()
+    assert.equal(await page.locator('.react-flow__node').count(),3)
+    assert.equal(await page.getByText(/Need more evidence/).count(),0)
+    await page.waitForTimeout(500)
+    const link=page.getByRole('link',{name:'Start Personalized Learning'})
+    assert.equal(await link.getAttribute('href'),'/learn/roadmap?diagnosisId='+new URL(url).searchParams.get('diagnosisId'))
+    await page.setViewportSize({width:375,height:800})
+    await page.waitForTimeout(300)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    console.log('Passed guest, assessment, reload, report, graph, handoff URL and mobile width.')
+  }
 } finally {
   await browser.close()
 }

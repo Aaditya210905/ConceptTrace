@@ -7,7 +7,7 @@ import { ArrowRight, ArrowLeft, LoaderCircle } from "lucide-react"
 import Shell from "./components/Shell"
 import { MapPanel, Results } from "./components/Results"
 import { request } from "./services/diagnosis"
-import { title, Question, Status, Topic, Subject, Report } from "./types"
+import { title, Question, Status, Subject, Report } from "./types"
 import katex from "katex"
 import "katex/dist/katex.min.css"
 
@@ -24,69 +24,54 @@ function Confidence({value,update}:{value:number;update:(n:number)=>void}){
     onChange={e=>update(Number(e.target.value))}/><span className="between"><small>Guessing</small><small>Very sure</small></span></label>
 }
 
-const examples = ["Python recursion", "English grammar", "The French Revolution", "Music theory"]
-
-function Setup({demo}:{demo:boolean}){
+function Setup(){
   const router = useRouter()
-  const [topic,select] = useState("fraction_comparison")
-  const [customInput,write] = useState("")
-  const [mode,setMode] = useState<"custom"|"math"|null>(demo?"math":null)
+  const [topic,setTopic] = useState("")
   const [confidence,set] = useState(3)
-  const list = useQuery({queryKey:["topics"],queryFn:()=>request<Topic[]>("topics")})
   const subjects = useQuery({queryKey:["subjects"],queryFn:()=>request<Subject[]>("subjects")})
   const provider = subjects.data?.find(s=>s.id==="custom")?.ai_provider
-  const custom = mode===null ? !!provider : mode==="custom"
   const saved = useRef<{key:string; session:{session_id:string}} | null>(null)
   const start = useMutation({mutationFn:async(fields:FormData)=>{
-    const prefs = {level:fields.get("level"), difficulty:fields.get("difficulty"),
+    const payload = {subject_id:"custom",topic:topic.trim(),consent:fields.has("consent"),
+      level:fields.get("level"), difficulty:fields.get("difficulty"),
       objective:fields.get("objective"), confidence}
-    const selection = custom
-      ? {subject_id:"custom",topic:customInput.trim(),consent:fields.has("consent")}
-      : {subject_id:"mathematics",topic_id:topic}
-    const payload = {...prefs,...selection}
     const key = JSON.stringify(payload)
     // If only /assessment/start failed, reuse the generated questions on retry.
     if (saved.current?.key !== key) {
-      const session = await request<{session_id:string}>("sessions",payload,custom?175000:20000)
+      const session = await request<{session_id:string}>("sessions",payload,175000)
       saved.current = {key,session}
     }
     return request<Status>("assessment/start",saved.current.session)
   },onSuccess:data=>router.push("/diagnose/assessment?assessmentId="+data.assessment_id)})
-  if (list.error || subjects.error) return <Issue error={list.error||subjects.error}/>
-  if (!list.data || !subjects.data) return <Busy/>
-  return <form className="panel" onSubmit={e=>{e.preventDefault();start.mutate(new FormData(e.currentTarget))}}>
+  return <form className="panel" onSubmit={e=>{
+    e.preventDefault()
+    const submitter = (e.nativeEvent as SubmitEvent).submitter
+    if (provider && topic.trim() && !start.isPending && submitter?.getAttribute("name")==="consent") {
+      start.mutate(new FormData(e.currentTarget,submitter))
+    }
+  }}>
     <Link href="/" className="muted"><ArrowLeft size={16}/> Home</Link>
-    <h1>{demo&&!custom?"Try a fraction diagnosis":"What do you want to learn?"}</h1>
-    <p>Answer {custom?7:9} questions to check your topic and its prerequisites. Skips can add follow-up questions, up to 12 in total.</p>
+    <h1>What do you want to learn?</h1>
+    <p>Describe your topic in your own words. We’ll create seven questions to check what you know and which skills to practice first.</p>
     <fieldset className="setupFields" disabled={start.isPending}>
-      <div className="modes">
-        <button type="button" aria-pressed={custom} onClick={()=>{setMode("custom");start.reset()}}>Any topic</button>
-        <button type="button" aria-pressed={!custom} onClick={()=>{setMode("math");start.reset()}}>Built-in maths</button>
-      </div>
-      {custom ? <>
-        <label>Topic<input required maxLength={120} value={customInput} onChange={e=>write(e.target.value)}
-          placeholder="e.g. How supply and demand affect prices"/></label>
-        <div className="suggestions">{examples.map(x=><button type="button" key={x} onClick={()=>write(x)}>{x}</button>)}</div>
-      </> : <>
-        <fieldset><legend>Maths topic</legend><div className="choices">{list.data.map(t=>
-          <button type="button" key={t.id} onClick={()=>select(t.id)} aria-pressed={topic===t.id}>{t.name}</button>)}</div></fieldset>
-        <p>{list.data.find(t=>t.id===topic)?.description}</p>
-      </>}
+      <label>Topic<input name="topic" required maxLength={120} value={topic} onChange={e=>setTopic(e.target.value)}
+        placeholder="Type any topic or question"/></label>
       <div className="fields">
         <label>Level<select name="level">{["Beginner","Intermediate","Advanced"].map(x=><option key={x}>{x}</option>)}</select></label>
         <label>Starting difficulty<select name="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
       </div>
       <Confidence value={confidence} update={set}/>
       <label>Learning goal (optional)<input name="objective" maxLength={240} placeholder="What do you want to understand?"/></label>
-      {custom && (provider ? <label className="consent"><input name="consent" type="checkbox" required/>
-        Send my topic, goal, level and difficulty to {provider} to create the assessment and any replacement questions after skips. Omit personal details. AI can make mistakes.</label>
-        : <p role="status">AI generation is unavailable. Choose built-in maths to start without AI.</p>)}
+      {provider ? <small id="generation-info">AI receives your topic, goal, level and difficulty for questions and follow-ups. Leave out personal details.</small>
+        : subjects.isFetching ? <p role="status">Checking assessment availability…</p>
+        : <p role="alert">{subjects.error?.message || "Assessment generation is unavailable. Please try again later."} <button type="button" onClick={()=>subjects.refetch()}>Check again</button></p>}
     </fieldset>
     {start.error && <p role="alert">{start.error.message}</p>}
-    <button disabled={start.isPending || (custom && (!customInput.trim() || !provider))} className="primary">
-      {start.isPending?(custom?"Creating your assessment…":"Starting…"):start.error?"Try again":custom?"Create assessment":"Begin as guest"} <ArrowRight size={17}/>
+    <button type="submit" name="consent" value="generate" aria-describedby={provider?"generation-info":undefined}
+      disabled={start.isPending || !topic.trim() || !provider} className="primary">
+      {start.isPending?"Creating your assessment…":start.error?"Retry with AI":"Create assessment with AI"} <ArrowRight size={17}/>
     </button>
-    {custom && start.isPending && <p role="status">Preparing questions and checking prerequisites. Slow providers can take up to 2½ minutes.</p>}
+    {start.isPending && <p role="status">Preparing questions and checking prerequisites. Slow providers can take up to 2½ minutes.</p>}
   </form>
 }
 
@@ -154,7 +139,7 @@ function Analysis({id}:{id:string}){
 function Screen({screen}:{screen:string}){
   const params=useSearchParams()
   const id=params.get(screen==="report"?"diagnosisId":screen==="graph"?"sessionId":"assessmentId")
-  if(screen==="setup")return <Setup demo={params.has("demo")}/>
+  if(screen==="setup")return <Setup/>
   if(!id||!/^[0-9a-f-]{36}$/i.test(id))return <Link href="/diagnose">Start a new diagnosis</Link>
   if(screen==="assessment")return <Assessment id={id}/>
   if(screen==="analysis")return <Analysis id={id}/>
