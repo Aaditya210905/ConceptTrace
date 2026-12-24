@@ -1,0 +1,59 @@
+import { useQuery } from "@tanstack/react-query"
+import { ReactFlow, Background, Controls, MarkerType, Position } from "@xyflow/react"
+import "@xyflow/react/dist/style.css"
+import { ArrowRight } from "lucide-react"
+import Link from "next/link"
+import { useState } from "react"
+import { request } from "../services/diagnosis"
+import { Report, MapData, title } from "../types"
+
+export function MapPanel({id}:{id:string}){
+  const [selected,pick]=useState("")
+  const {data:g,error}=useQuery({queryKey:["map",id],queryFn:()=>request<MapData>("graph/"+id)})
+  if(error)return <p role="alert">{error.message}</p>
+  if(!g)return <p>Loading concept map…</p>
+  const focus=selected||g.root_causes[0]||g.topic_id
+  const detail=g.details[focus]
+  const finding=g.misconceptions.find(m=>m.concept_id===focus)
+  const levels:Record<string,number>={}
+  const parents=(key:string)=>g.edges.filter(e=>e.target===key).map(e=>e.source)
+  for(const n of g.nodes)levels[n.id]=Math.max(0,...parents(n.id).map(p=>levels[p]+1))
+  const nodes=g.nodes.map(n=>{
+    const layer=g.nodes.filter(other=>levels[other.id]===levels[n.id])
+    return {id:n.id,position:{x:(layer.indexOf(n)-(layer.length-1)/2)*220,y:levels[n.id]*110},
+      className:n.status+(g.root_causes.includes(n.id)?" root":"")+(focus===n.id?" focus":""),
+      sourcePosition:Position.Bottom,targetPosition:Position.Top,
+      data:{label:<div title={g.details[n.id].description}><strong>{title(n.id)}</strong><br/>{n.status.replace("_"," ")} {n.mastery_score!==null?n.mastery_score+"%":""}</div>}}
+  })
+  return <section className="map">
+    <h2>Concept map</h2><p>Select a skill to see the evidence. Arrows point to the skills it supports.</p>
+    <div className="canvas"><ReactFlow nodes={nodes} edges={g.edges.map(e=>({...e,id:e.source+"-"+e.target,markerEnd:{type:MarkerType.ArrowClosed}}))}
+      fitView fitViewOptions={{padding:0.16}} nodesDraggable={false} nodesConnectable={false} onNodeClick={(_,n)=>pick(n.id)} minZoom={0.35}>
+      <Background/><Controls showInteractive={false}/></ReactFlow></div>
+    <label>Inspect a concept<select value={focus} onChange={e=>pick(e.target.value)}>
+      {g.nodes.map(n=><option key={n.id} value={n.id}>{title(n.id)}</option>)}</select></label>
+    <aside><strong>{detail.description}</strong>
+      <p>{detail.attempts} questions seen · {detail.correct} correct</p>
+      {parents(focus).length>0&&<p>Builds on {parents(focus).map(title).join(", ")}</p>}
+      {finding&&<><p>{finding.evidence}</p><p>{finding.recommended_intervention}</p></>}
+    </aside>
+  </section>
+}
+
+export function Results({id}:{id:string}){
+  const {data:r,error}=useQuery({queryKey:["report",id],queryFn:()=>request<Report>("reports/"+id)})
+  if(error)return <p role="alert">{error.message}</p>
+  if(!r)return <p>Opening report…</p>
+  return <article className="panel">
+    <div className="eyebrow">Diagnosis report · {r.topic_name}</div>
+    <h1>{r.root_causes.length?"Start with "+title(r.root_causes[0]).toLowerCase():r.strong_concepts.length?"Your strengths are showing":"We need more evidence"}</h1>
+    <aside className="score">{r.total_questions?<><strong>{r.initial_score}%</strong> initial accuracy · {r.correct_answers} of {r.total_questions} graded answers correct</>:"No score yet. Try answering a few more questions."}</aside>
+    {r.strong_concepts.length>0&&<p><strong>Strengths</strong> · {r.strong_concepts.map(s=>s.concept_name).join(", ")}</p>}
+    {r.weak_concepts.map(w=><section key={w.concept_id}><h3>{w.concept_name} · {w.confidence.toLowerCase()} confidence</h3><p>{w.explanation}</p>
+      {r.misconceptions.filter(m=>m.concept_id===w.concept_id).map(m=><p key={m.concept_id}>{m.evidence} <strong>{m.recommended_intervention}</strong></p>)}</section>)}
+    {!r.weak_concepts.length&&<p>No confirmed gap. Skills without enough consistent evidence are marked unknown.</p>}
+    <MapPanel id={r.session_id}/>
+    {r.recommended_focus.length>0&&<p>Practice first · {r.recommended_focus.map(title).join(" → ")}</p>}
+    <Link className="primary" prefetch={false} href={"/learn/roadmap?diagnosisId="+encodeURIComponent(r.diagnosis_id)}>Start Personalized Learning <ArrowRight size={16}/></Link>
+  </article>
+}

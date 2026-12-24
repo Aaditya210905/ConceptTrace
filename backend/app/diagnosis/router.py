@@ -1,0 +1,102 @@
+from datetime import UTC, datetime
+from typing import Annotated
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from ..core.auth import actor
+from ..core.database import engine
+from ..contracts.diagnosis_report import DiagnosisReport
+from . import models as m, schemas, service
+from .agents.workflow import summaries
+from .curriculum.bank import BANK, CATALOG, TOPICS, public_question
+from .repository import owned, history, get_owned_report
+
+router = APIRouter(prefix="/api/v1/diagnosis", tags=["diagnosis"])
+User = Annotated[UUID, Depends(actor)]
+
+
+@router.get("/subjects")
+def subjects():
+    return [{"id": "mathematics", "name": "Mathematics"}]
+
+
+@router.get("/topics")
+def topics(subject_id: str = "mathematics"):
+    return [CATALOG[t] for t in TOPICS] if subject_id == "mathematics" else []
+
+
+@router.post("/sessions", status_code=201)
+def session(data: schemas.Preferences, user: User):
+    sid, now = uuid4(), datetime.now(UTC)
+    with engine.begin() as db:
+        if not db.scalar(select(m.profiles.c.id).where(m.profiles.c.id == user)):
+            try:
+                with db.begin_nested():
+                    db.execute(m.profiles.insert().values(id=user, created_at=now))
+            except IntegrityError:
+                if not db.scalar(select(m.profiles.c.id).where(m.profiles.c.id == user)):
+                    raise
+        db.execute(m.sessions.insert().values(id=sid, created_at=now, owner_id=user,
+                   topic_id=data.topic_id, payload=data.model_dump()))
+    return {"session_id": sid}
+
+
+@router.post("/assessment/start")
+def start(data: schemas.Start, user: User):
+    with engine.begin() as db:
+        prefs = db.scalar(select(m.sessions.c.payload).where(
+            m.sessions.c.id == data.session_id, m.sessions.c.owner_id == user))
+        if not prefs:
+            raise HTTPException(404, "Session not found")
+        keys = [key for key,q in BANK.items() if q["concept"] == prefs["topic_id"]]
+        first = keys[["easy", "medium", "hard"].index(prefs["difficulty"])]
+        try:
+            with db.begin_nested():
+                db.execute(m.assessments.insert().values(id=uuid4(), created_at=datetime.now(UTC),
+                           session_id=data.session_id, current=first, revision=0, state="in_progress"))
+        except IntegrityError:
+            return service.status(owned(db, user, session_id=data.session_id))
+        return service.status(owned(db, user, session_id=data.session_id))
+
+
+@router.get("/assessment/{aid}/status")
+def status(aid: UUID, user: User):
+    with engine.connect() as db:
+        return service.status(owned(db, user, assessment_id=aid))
+
+
+@router.get("/assessment/{aid}/next")
+def question(aid: UUID, user: User):
+    with engine.connect() as db:
+        row = owned(db, user, assessment_id=aid)
+        if not row.current:
+            return service.status(row)
+        return public_question(BANK[row.current], row.revision)
+
+
+@router.post("/assessment/{aid}/answer")
+def submit(aid: UUID, data: schemas.Submission, user: User):
+    return service.answer(aid, user, data)
+
+
+@router.get("/graph/{session_id}")
+def graph(session_id: UUID, user: User):
+    with engine.connect() as db:
+        row = owned(db, user, session_id=session_id)
+        result, details = summaries(row.topic_id, history(db, row.id))
+        return {**result["knowledge_graph"], "details": details, "root_causes": result["root_causes"],
+                "topic_id": row.topic_id, "diagnosis_id": row.diagnosis_id,
+                "misconceptions": result["misconceptions"]}
+
+
+@router.post("/reports/generate")
+def generate(data: schemas.Generate, user: User) -> DiagnosisReport:
+    return service.generate(data.assessment_id, user)
+
+
+@router.get("/reports/{diagnosis_id}")
+def report(diagnosis_id: UUID, user: User) -> DiagnosisReport:
+    return get_owned_report(diagnosis_id, user)

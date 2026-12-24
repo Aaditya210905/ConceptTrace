@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0",
+  "diagnosis_id": "00000000-0000-4000-8000-000000000001",
+  "session_id": "00000000-0000-4000-8000-000000000002",
+  "subject": "Mathematics",
+  "topic_id": "fraction_comparison",
+  "topic_name": "Fraction Comparison",
+  "level": "Beginner",
+  "initial_score": 40,
+  "total_questions": 5,
+  "correct_answers": 2,
+  "weak_concepts": [
+    {
+      "concept_id": "unit_fractions",
+      "concept_name": "Unit Fractions",
+      "mastery_score": 0,
+      "evidence_count": 2,
+      "priority": "High",
+      "confidence": "Medium",
+      "explanation": "Twice chose the smaller unit fraction and cited the larger denominator."
+    }
+  ],
+  "strong_concepts": [
+    {
+      "concept_id": "numerator_comparison",
+      "concept_name": "Numerator Comparison",
+      "mastery_score": 100,
+      "evidence_count": 2
+    }
+  ],
+  "misconceptions": [
+    {
+      "misconception_id": "FRACTION_001",
+      "concept_id": "unit_fractions",
+      "misconception": "A larger denominator always makes the fraction larger.",
+      "evidence": "Chose 1/8 over 1/6 and 1/9 over 1/4 for equal wholes.",
+      "supporting_attempt_ids": [
+        "00000000-0000-4000-8000-000000000003",
+        "00000000-0000-4000-8000-000000000004"
+      ],
+      "recommended_intervention": "Compare one piece from equal wholes cut into different numbers of parts."
+    }
+  ],
+  "root_causes": [
+    "unit_fractions"
+  ],
+  "prerequisite_order": [
+    "equal_parts",
+    "unit_fractions",
+    "numerator_comparison",
+    "fraction_comparison"
+  ],
+  "recommended_focus": [
+    "unit_fractions"
+  ],
+  "knowledge_graph": {
+    "nodes": [
+      {
+        "id": "equal_parts",
+        "status": "unknown",
+        "mastery_score": null
+      },
+      {
+        "id": "unit_fractions",
+        "status": "needs_review",
+        "mastery_score": 0
+      },
+      {
+        "id": "numerator_comparison",
+        "status": "strong",
+        "mastery_score": 100
+      },
+      {
+        "id": "fraction_comparison",
+        "status": "unknown",
+        "mastery_score": null
+      }
+    ],
+    "edges": [
+      {
+        "source": "equal_parts",
+        "target": "unit_fractions"
+      },
+      {
+        "source": "equal_parts",
+        "target": "numerator_comparison"
+      },
+      {
+        "source": "unit_fractions",
+        "target": "fraction_comparison"
+      },
+      {
+        "source": "numerator_comparison",
+        "target": "fraction_comparison"
+      }
+    ]
+  },
+  "created_at": "2026-12-26T09:00:00Z"
+}

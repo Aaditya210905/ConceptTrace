@@ -1,0 +1,99 @@
+[
+  {
+    "id": "equal_parts",
+    "name": "Equal parts",
+    "prerequisites": [],
+    "description": "Recognize equal pieces of the same whole.",
+    "subject": "Mathematics",
+    "difficulty": 1
+  },
+  {
+    "id": "unit_fractions",
+    "name": "Unit Fractions",
+    "prerequisites": [
+      "equal_parts"
+    ],
+    "description": "Compare the size of one piece from equal wholes.",
+    "subject": "Mathematics",
+    "difficulty": 2
+  },
+  {
+    "id": "numerator_comparison",
+    "name": "Numerator Comparison",
+    "prerequisites": [
+      "equal_parts"
+    ],
+    "description": "Compare the number of same-sized pieces.",
+    "subject": "Mathematics",
+    "difficulty": 2
+  },
+  {
+    "id": "fraction_comparison",
+    "name": "Fraction Comparison",
+    "prerequisites": [
+      "unit_fractions",
+      "numerator_comparison"
+    ],
+    "description": "Compare fractions with different denominators.",
+    "subject": "Mathematics",
+    "difficulty": 3
+  },
+  {
+    "id": "subtraction",
+    "name": "Subtraction",
+    "prerequisites": [],
+    "description": "Find signed differences in the given order.",
+    "subject": "Mathematics",
+    "difficulty": 1
+  },
+  {
+    "id": "inverse_operations",
+    "name": "Inverse Operations",
+    "prerequisites": [
+      "subtraction"
+    ],
+    "description": "Undo an operation while keeping both sides equal.",
+    "subject": "Mathematics",
+    "difficulty": 2
+  },
+  {
+    "id": "division",
+    "name": "Division",
+    "prerequisites": [],
+    "description": "Find the amount in each equal group.",
+    "subject": "Mathematics",
+    "difficulty": 1
+  },
+  {
+    "id": "linear_equations",
+    "name": "Linear Equations",
+    "prerequisites": [
+      "inverse_operations",
+      "division"
+    ],
+    "description": "Solve a one-variable equation.",
+    "subject": "Mathematics",
+    "difficulty": 3
+  },
+  {
+    "id": "coordinate_change",
+    "name": "Coordinate Change",
+    "prerequisites": [
+      "subtraction"
+    ],
+    "description": "Find the signed change in a coordinate.",
+    "subject": "Mathematics",
+    "difficulty": 2
+  },
+  {
+    "id": "slope",
+    "name": "Slope",
+    "prerequisites": [
+      "coordinate_change",
+      "division"
+    ],
+    "description": "Compare vertical change with horizontal change.",
+    "subject": "Mathematics",
+    "difficulty": 3
+  }
+]

@@ -1,0 +1,107 @@
+.ct{--ink:#1d2039;--primary:#5840cd;--soft:#6b7086;--line:#e1e2ee;color:var(--ink);background:#fbfbfe;font:16px/1.55 "Segoe UI",Arial,sans-serif;min-height:100vh;letter-spacing:-.012em}
+.ct *{box-sizing:border-box}
+.ct a{color:inherit;text-decoration:none}
+.ct h1,.ct h2,.ct h3,.ct p{margin:0}
+.ct h1,.ct h2,.ct h3{letter-spacing:-.04em;line-height:1.15}
+.ct h2{font-size:26px}
+.ct p{color:#61667b}
+.ct header{background:white;border-bottom:1px solid var(--line)}
+.ct nav,.ct .wrap,.ct .hero{width:min(1140px,90%);margin:auto}
+.ct nav,.ct .between,.ct .brand,.ct .navlinks,.ct .actions,.ct .muted,.ct .primary,.ct .outline,.ct .eyebrow,.ct .insight,.ct .busy{display:flex;align-items:center;gap:10px}
+.ct nav,.ct .between{justify-content:space-between}
+.ct nav{height:78px}
+.ct .brand{font-weight:750;font-size:22px;letter-spacing:-.055em}
+.ct .brand span{display:grid;place-items:center;background:var(--primary);color:white;border-radius:12px;width:37px;height:37px}
+.ct .brand small{color:var(--primary);font-size:13px;letter-spacing:.02em;background:#efedff;border-radius:6px;padding:2px 6px;margin-left:-4px}
+.ct .navlinks{gap:32px;font-size:14px;font-weight:600}
+.ct button,.ct input,.ct textarea,.ct select{font:inherit;color:inherit}
+.ct button{cursor:pointer;border:0;background:none}
+.ct button:disabled{opacity:.55;cursor:wait}
+.ct :focus-visible{outline:3px solid #987af6;outline-offset:3px}
+.ct .primary,.ct .outline{display:inline-flex;justify-content:center;border-radius:12px;padding:13px 22px;font-size:15px;font-weight:650;transition:.15s}
+.ct .primary{color:white;background:var(--primary);box-shadow:0 4px 12px #4935b322}
+.ct .primary:hover{background:#442eb5;transform:translateY(-1px)}
+.ct .outline{border:1px solid #d9dae6;background:white}
+.ct .outline:hover,.ct .choices button:hover,.ct .reasons button:hover,.ct .pieces button:hover{background:#f5f3ff;border-color:#b2a6ee}
+.ct nav .outline{font-size:14px;padding:9px 17px}
+.ct .hero{display:grid;grid-template-columns:1.04fr 1fr;gap:50px;align-items:center;padding:clamp(58px,6vw,100px) 0}
+.ct .eyebrow{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--primary)}
+.ct .eyebrow i{width:9px;height:9px;border-radius:50%;background:#23a696;box-shadow:0 0 0 5px #dcf6f2;margin-left:4px}
+.ct .pitch h1{font-size:clamp(46px,5.1vw,76px);line-height:1.04;letter-spacing:-.064em;margin:24px 0}
+.ct em{font-style:normal;color:var(--primary)}
+.ct .pitch p{max-width:455px;font-size:19px;line-height:1.58}
+.ct .actions{margin:32px 0 18px;gap:14px}
+.ct .muted{font-size:14px;color:#686e84;gap:8px}
+.ct .illustration{background:radial-gradient(#b6b0eb88 1px,transparent 1.2px) 0 0/18px 18px,linear-gradient(125deg,#efeeff,#efeaff 52%,#e1f5f4);border:1px solid #e3defa;border-radius:32px;display:flex;flex-direction:column;align-items:center;padding:54px 20px}
+.ct .sample,.ct .insight,.ct .panel{border:1px solid #e1e1ef;box-shadow:0 14px 46px -18px #34296838,0 2px 6px #21196506;border-radius:22px;background:white}
+.ct .sample{width:min(390px,100%);padding:26px}
+.ct .sample h2{font-size:23px;margin:20px 0}
+.ct .pill{font-size:13px;font-weight:600;background:#f1efff;padding:4px 11px;color:#6045cd;border-radius:30px}
+.ct .pieces{display:flex;gap:12px}
+.ct .pieces button{flex:1;display:flex;align-items:center;justify-content:center;gap:16px;padding:16px 0;border:1px solid var(--line);border-radius:14px}
+.ct .fraction{font:23px Georgia,serif}
+.ct .fraction span{display:block;border-top:1.5px solid;padding:1px 4px}
+.ct .connector{height:38px;width:2px;background:#9b8be6;position:relative}
+.ct .connector:after{content:"";background:#7155df;position:absolute;width:8px;height:8px;left:-3px;bottom:-3px;border-radius:50%}
+.ct .insight{font-size:14px;padding:16px 20px;border-radius:16px;gap:15px;color:#586578;max-width:96%}
+.ct .insight strong{color:#147c71;font-size:16px}
+.ct .insight svg,.ct .steps svg{padding:10px;width:42px;height:42px;border-radius:12px;background:#e1f7f1;color:#128473;flex-shrink:0}
+.ct .process{background:white;border-top:1px solid var(--line);padding:44px 0 60px}
+.ct .steps,.ct .fields{display:grid;grid-template-columns:repeat(3,1fr);gap:34px;margin-top:30px}
+.ct .steps h3{margin:12px 0 8px;font-size:20px}
+.ct .steps article:nth-child(odd) svg{color:var(--primary);background:#f0edff}
+.ct .workspace{width:min(760px,92%);margin:auto;padding:48px 0}
+.ct .panel{padding:clamp(20px,4vw,44px)}
+.ct .panel h1{font-size:clamp(26px,3vw,36px);margin:18px 0}
+.ct .panel h2,.ct .panel h3{margin-top:26px}
+.ct .workspace p{margin:12px 0}
+.ct .workspace label,.ct legend{font-weight:600;font-size:15px;display:block}
+.ct fieldset,.ct .workspace label,.ct .workspace .primary,.ct .plain{margin:22px 0 0}
+.ct .fields{grid-template-columns:1fr 1fr;gap:20px;margin:0}
+.ct .workspace input:not([type=checkbox]),.ct .workspace select,.ct .workspace textarea{display:block;width:100%;margin-top:8px;border:1px solid #d8dae8;border-radius:10px;padding:11px;background:white;font-weight:400}
+.ct .workspace input[type=range]{padding:0;accent-color:var(--primary);margin:12px 0 4px}
+.ct fieldset{border:0;padding:0;min-width:0}
+.ct .choices,.ct .reasons{display:flex;gap:10px;margin-top:10px}
+.ct .choices button,.ct .reasons button{flex:1;font-weight:500;border-radius:12px;border:1px solid #dadbec;padding:13px}
+.ct .answer button{padding:24px;font-size:21px}
+.ct .reasons{flex-direction:column}
+.ct .reasons button{text-align:left}
+.ct button[aria-pressed=true]{border-color:var(--primary);color:#432ba9;background:#f1efff;box-shadow:inset 0 0 0 1px var(--primary)}
+.ct .workspace small{font-weight:400;color:var(--soft)}
+.ct progress{width:100%;height:9px;accent-color:var(--primary)}
+.ct .workspace [role=alert]{color:#ac2847}
+.ct .workspace [role=alert] button{text-decoration:underline}
+.ct .workspace aside{background:#f5f5fb;padding:18px;border-radius:14px;margin-top:16px}
+.ct .score strong{font-size:24px;color:var(--primary);margin-right:6px}
+.ct .canvas{height:380px;border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.ct .react-flow__node{width:180px;border-radius:12px;border:1px solid #c6cada;padding:13px;background:#f0f1f7}
+.ct .react-flow__node.needs_review{background:#ffeded;border-color:#da7e81}
+.ct .react-flow__node.strong{background:#dff7ed;border-color:#32a07e}
+.ct .react-flow__node.developing{background:#fff3cf;border-color:#e2b644}
+.ct .react-flow__node.root{outline:3px solid #ee963e;outline-offset:3px}
+.ct .react-flow__node.focus{box-shadow:0 0 0 2px #6348d8}
+@media(max-width:850px){
+  .ct .hero,.ct .steps{grid-template-columns:1fr}
+  .ct .hero{padding:48px 0;gap:36px}
+  .ct .pitch p{font-size:17px}
+  .ct .navlinks>a:first-child{display:none}
+  .ct .sample{padding:18px}
+  .ct .illustration{padding:32px 14px}
+  .ct .pieces button{gap:8px}
+  .ct .pieces svg{width:56px;height:56px}
+  .ct .choices:not(.answer){flex-direction:column}
+  .ct .workspace{padding:20px 0}
+}
+@media(max-width:520px){
+  .ct nav{height:68px}
+  .ct .brand{font-size:18px;gap:6px}
+  .ct .brand small{display:none}
+  .ct .actions{gap:8px}
+  .ct .fields{grid-template-columns:1fr;gap:0}
+  .ct .pitch h1{font-size:clamp(35px,10.2vw,52px)}
+  .ct .outline,.ct .primary,.ct nav .outline{font-size:14px;padding:11px 12px;gap:6px}
+  .ct .sample h2{font-size:20px}
+  .ct .insight{padding:12px}
+  .ct .workspace .between{flex-wrap:wrap}
+  .ct .workspace .primary{max-width:100%}
+}

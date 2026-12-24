@@ -1,0 +1,342 @@
+{
+  "$defs": {
+    "Edge": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "Edge",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "misconception_id": {
+          "title": "Misconception Id",
+          "type": "string"
+        },
+        "concept_id": {
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "misconception": {
+          "title": "Misconception",
+          "type": "string"
+        },
+        "evidence": {
+          "title": "Evidence",
+          "type": "string"
+        },
+        "supporting_attempt_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 2,
+          "title": "Supporting Attempt Ids",
+          "type": "array"
+        },
+        "recommended_intervention": {
+          "title": "Recommended Intervention",
+          "type": "string"
+        }
+      },
+      "required": [
+        "misconception_id",
+        "concept_id",
+        "misconception",
+        "evidence",
+        "supporting_attempt_ids",
+        "recommended_intervention"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "Gap": {
+      "additionalProperties": false,
+      "properties": {
+        "concept_id": {
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "concept_name": {
+          "title": "Concept Name",
+          "type": "string"
+        },
+        "mastery_score": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Mastery Score",
+          "type": "number"
+        },
+        "evidence_count": {
+          "minimum": 2,
+          "title": "Evidence Count",
+          "type": "integer"
+        },
+        "priority": {
+          "enum": [
+            "Low",
+            "Medium",
+            "High"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "Low",
+            "Medium",
+            "High"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "concept_id",
+        "concept_name",
+        "mastery_score",
+        "evidence_count",
+        "priority",
+        "confidence",
+        "explanation"
+      ],
+      "title": "Gap",
+      "type": "object"
+    },
+    "Graph": {
+      "additionalProperties": false,
+      "properties": {
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "title": "Nodes",
+          "type": "array"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/Edge"
+          },
+          "title": "Edges",
+          "type": "array"
+        }
+      },
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "title": "Graph",
+      "type": "object"
+    },
+    "Node": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "unknown",
+            "strong",
+            "developing",
+            "needs_review"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "mastery_score": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mastery Score"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "mastery_score"
+      ],
+      "title": "Node",
+      "type": "object"
+    },
+    "Strength": {
+      "additionalProperties": false,
+      "properties": {
+        "concept_id": {
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "concept_name": {
+          "title": "Concept Name",
+          "type": "string"
+        },
+        "mastery_score": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Mastery Score",
+          "type": "number"
+        },
+        "evidence_count": {
+          "minimum": 2,
+          "title": "Evidence Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "concept_id",
+        "concept_name",
+        "mastery_score",
+        "evidence_count"
+      ],
+      "title": "Strength",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "diagnosis_id": {
+      "format": "uuid",
+      "title": "Diagnosis Id",
+      "type": "string"
+    },
+    "session_id": {
+      "format": "uuid",
+      "title": "Session Id",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "topic_id": {
+      "title": "Topic Id",
+      "type": "string"
+    },
+    "topic_name": {
+      "title": "Topic Name",
+      "type": "string"
+    },
+    "level": {
+      "title": "Level",
+      "type": "string"
+    },
+    "initial_score": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Initial Score",
+      "type": "number"
+    },
+    "total_questions": {
+      "minimum": 0,
+      "title": "Total Questions",
+      "type": "integer"
+    },
+    "correct_answers": {
+      "minimum": 0,
+      "title": "Correct Answers",
+      "type": "integer"
+    },
+    "weak_concepts": {
+      "items": {
+        "$ref": "#/$defs/Gap"
+      },
+      "title": "Weak Concepts",
+      "type": "array"
+    },
+    "strong_concepts": {
+      "items": {
+        "$ref": "#/$defs/Strength"
+      },
+      "title": "Strong Concepts",
+      "type": "array"
+    },
+    "misconceptions": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Misconceptions",
+      "type": "array"
+    },
+    "root_causes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Root Causes",
+      "type": "array"
+    },
+    "prerequisite_order": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Prerequisite Order",
+      "type": "array"
+    },
+    "recommended_focus": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Recommended Focus",
+      "type": "array"
+    },
+    "knowledge_graph": {
+      "$ref": "#/$defs/Graph"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "diagnosis_id",
+    "session_id",
+    "subject",
+    "topic_id",
+    "topic_name",
+    "level",
+    "initial_score",
+    "total_questions",
+    "correct_answers",
+    "weak_concepts",
+    "strong_concepts",
+    "misconceptions",
+    "root_causes",
+    "prerequisite_order",
+    "recommended_focus",
+    "knowledge_graph",
+    "created_at"
+  ],
+  "title": "DiagnosisReport",
+  "type": "object"
+}
