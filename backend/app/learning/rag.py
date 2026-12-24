@@ -1,6 +1,7 @@
 """Concept-filtered Qdrant retrieval. No model downloads for the default demo."""
 
 import os
+from importlib.util import find_spec
 import re
 from hashlib import blake2b
 from threading import Lock
@@ -54,7 +55,10 @@ class Index:
             else QdrantClient(":memory:")
         )
         self.model = None
-        semantic = os.getenv("LEARNING_EMBEDDINGS") == "minilm"
+        mode = os.getenv("LEARNING_EMBEDDINGS", "auto")
+        cache = ROOT / "data" / "huggingface"
+        cached = any(cache.glob("hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/*/model.safetensors"))
+        semantic = mode == "minilm" or (mode == "auto" and cached and find_spec("sentence_transformers") is not None)
         if semantic:
             os.environ.setdefault("HF_HOME", str(ROOT / "data" / "huggingface"))
             from sentence_transformers import SentenceTransformer
@@ -145,4 +149,4 @@ def retrieve(concept, message, mode):
     for doc in preferred + ranked + authored:
         if doc["concept_id"] == concept:
             unique.setdefault(doc["text"], doc)
-    return list(unique.values())[:6]
+    return list(unique.values())[:len(preferred)+1]

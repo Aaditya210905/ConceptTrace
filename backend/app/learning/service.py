@@ -7,6 +7,7 @@ from . import assessment
 from .curriculum import NOTES
 from .models import Assessment, Event, Lesson, Plan, Result, Teachback
 from .repository import event, lessons, one, records
+from .schemas import DiagnosisReport
 from .teachback import prompt_for
 
 
@@ -16,7 +17,7 @@ def start_plan(session, owner, diagnosis_id, reader):
     )
     if plan:
         return plan
-    report = reader(owner, diagnosis_id)
+    report = DiagnosisReport.model_validate(reader(owner, diagnosis_id), from_attributes=True)
     if report.diagnosis_id != diagnosis_id:
         raise HTTPException(404, "Diagnosis report not found")
     weak = [item.concept_id for item in report.weak_concepts]
@@ -94,7 +95,24 @@ def view(session, plan):
     missed = list(
         dict.fromkeys(NOTES[q.problem["concept"]].name for q in answered if not q.correct)
     )
+    review = []
+    if result:
+        retries = {q.position: q for q in questions if q.retry}
+        for q in sorted(answered, key=lambda a: a.position):
+            problem = q.problem
+            retry = retries.get(q.position)
+            review.append({
+                "prompt": problem["prompt"],
+                "concept": problem["concept"],
+                "name": NOTES[problem["concept"]].name,
+                "answer": problem["options"][q.choice],
+                "correct_answer": problem["options"][problem["key"]],
+                "correct": q.correct,
+                "corrected": bool(retry and retry.correct),
+                "explanation": NOTES[problem["concept"]].rule,
+            })
     return {
+        "review": review,
         "id": plan.id,
         "report": report,
         "focus": plan.focus,

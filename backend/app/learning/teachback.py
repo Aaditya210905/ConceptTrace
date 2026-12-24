@@ -15,10 +15,10 @@ PROMPTS = {
             "Apply the rule to tenths and hundredths",
         ],
         [
-            r"(more|fewer|less|larger denominator|smaller denominator).*(smaller|bigger|larger|tinier)",
+            r"(more|larger denominator).*(smaller|tinier|less)|(fewer|less|smaller denominator).*(bigger|larger|more)",
             r"same|equal|identical",
             r"\bno\b|incorrect|wrong|isn't|not|smaller|less",
-            r"1/10\b|tenth|hundredth|1/100",
+            r"(1/10\b|tenth).*(greater|bigger|more|larger|>)|(1/100|hundredth).*(smaller|less|<)",
         ],
     ),
     "fraction_comparison": (

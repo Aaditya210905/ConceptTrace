@@ -70,7 +70,7 @@ def problems(plan, previous):
             question(
                 "equivalent_fractions",
                 "Which fraction covers exactly as much as 3/7?",
-                str(3 * 3) + "/" + str(7 * 3),
+                "9/21",
                 ["6/10", "3/21"],
             ),
             question(
@@ -82,7 +82,7 @@ def problems(plan, previous):
         ]
         if len(plan.report["weak_concepts"]) == 1 and plan.focus == "unit_fractions":
             bank[1] = compare(
-                base, (1, 3), (1, 13), "Which equal-sized pie gives a bigger slice,"
+                base, (1, 3), (1, 13), "Which share of an equal-sized pie is larger,"
             )
             bank[3] = compare(base, (1, 15), (1, 12), "Which share is greater,")
             bank[4] = question(
