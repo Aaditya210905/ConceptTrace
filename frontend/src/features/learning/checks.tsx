@@ -18,7 +18,7 @@ import {
 import { describe } from "@/lib/api-client";
 import { post } from "./services";
 import { AiToggle, Dictate, Listen } from "./voice";
-import { useLearning } from "./store";
+import { useAI } from "./store";
 import type { Context, Plan } from "./types";
 function Locked({ ctx }: { ctx: Context }) {
   const { plan, go } = ctx;
@@ -41,7 +41,7 @@ function Locked({ ctx }: { ctx: Context }) {
 export function TeachBack(ctx: Context) {
   const { plan, provider, voice, update, go } = ctx;
   const [text, set] = useState("");
-  const ai = useLearning((s) => s.ai);
+  const ai = useAI(provider);
   const { evaluation: ev, prompt, challenge } = plan.teach;
   const submit = useMutation({
     mutationFn: async () => {

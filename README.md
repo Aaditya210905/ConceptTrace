@@ -1,4 +1,10 @@
-# ConceptTrace | Build a fraction diagnostic from scratch
+# ConceptTrace AI
+
+**[Gireesh’s Learn module and setup guide](docs/learning.md)** covers the Next.js workspace, FastAPI learning API, five demo diagnoses, model configuration, tests and handoff to Aaditya. Start both services from the guide and open [the learning roadmap](http://127.0.0.1:3000/learn/roadmap).
+
+The instructions below describe the original standalone fraction prototype.
+
+## ConceptTrace | Build a fraction diagnostic from scratch
 
 **Assumptions.** Use Windows PowerShell, Python 3.12, Git and a modern browser. This is a single-instance hackathon demo with anonymous, temporary practice sessions. The scope is three fraction skills, nine authored comparisons and two adaptive prerequisite checks. Use synthetic examples for a public demo. No API key, Docker, Node or cloud database is required. The optional Gemini call is for English teach-back feedback only.
 

@@ -9,13 +9,13 @@ from hashlib import sha256
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from . import llm, rag
-from .models import Base, Guest, Resource
+from .integration import index_resources
+from .models import Base, Guest
 from .reports import mock_reader, report_reader, reports_for
 from .repository import engine
 from .router import DB, Owner, router
@@ -24,13 +24,9 @@ from .router import DB, Owner, router
 @asynccontextmanager
 async def lifespan(app):
     Base.metadata.create_all(engine)
-    with Session(engine) as session:
-        extra = [
-            dict(row.metadata_json, text=row.content)
-            for row in session.scalars(select(Resource))
-        ]
     try:
-        rag.initialize(extra)
+        with Session(engine) as session:
+            index_resources(session)
     except Exception as exc:
         logging.warning(
             "Index unavailable (%s). Using the authored notes.", type(exc).__name__
@@ -66,7 +62,7 @@ def health():
     return {
         "ok": True,
         "provider": llm.provider(),
-        "index": "qdrant" if rag._index else "notes",
+        "index": rag._index.name if rag._index else "notes",
     }
 
 

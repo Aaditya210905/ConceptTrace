@@ -21,7 +21,7 @@ import {
 } from "@/components/ui";
 import { describe } from "@/lib/api-client";
 import { ask, lessonContent, post } from "./services";
-import { useLearning } from "./store";
+import { useAI } from "./store";
 import { AiToggle, Dictate, Listen } from "./voice";
 import { SimulationPanel } from "./simulations";
 import type { Context, LessonContent, Plan } from "./types";
@@ -38,7 +38,7 @@ const modes = {
 function Chat({ ctx, content }: { ctx: Context; content: LessonContent }) {
   const { lesson, voice, provider } = ctx;
   const [text, set] = useState("");
-  const ai = useLearning((s) => s.ai);
+  const ai = useAI(provider);
   const cache = useQueryClient();
   const send = useMutation({
     mutationFn: ({ message, mode }: { message: string; mode: string }) =>

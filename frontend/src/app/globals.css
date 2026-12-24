@@ -1027,9 +1027,17 @@ textarea,
     font-size: 15px;
   }
 }
-.review-row {border-top:1px solid var(--border);padding-top:14px}
-.review-row summary {font-weight:560;cursor:pointer}
-.review-row[open]>*+* {margin-top:10px}
+.review-row {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.review-row summary {
+  font-weight: 560;
+  cursor: pointer;
+}
+.review-row[open] > * + * {
+  margin-top: 10px;
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

@@ -13,8 +13,11 @@ import type { Context } from "./types";
 
 export function ProgressReport({ plan, go }: Context) {
   const { result: r, report, teach, lessons } = plan;
-  const gaps = plan.review.filter(q=>!q.correct&&!q.corrected);
-  const revisit = lessons.find(l=>gaps.some(q=>q.concept===l.concept))??lessons.find(l=>plan.remaining.includes(l.name))??lessons.find(l=>l.concept===plan.focus);
+  const gaps = plan.review.filter((q) => !q.correct && !q.corrected);
+  const revisit =
+    lessons.find((l) => gaps.some((q) => q.concept === l.concept)) ??
+    lessons.find((l) => plan.remaining.includes(l.name)) ??
+    lessons.find((l) => l.concept === plan.focus);
   const hasBase = !!report.total_questions;
   const change = r?.improvement;
   const chart = [
@@ -111,7 +114,9 @@ export function ProgressReport({ plan, go }: Context) {
             <h4>Misconceptions addressed</h4>
             {report.misconceptions.map((m) => (
               <p key={m.misconception}>
-                {lessons.some(l=>l.done && l.concept===m.concept_id) ? "Reviewed · " : "To review · "}
+                {lessons.some((l) => l.done && l.concept === m.concept_id)
+                  ? "Reviewed · "
+                  : "To review · "}
                 {m.misconception}
               </p>
             ))}
@@ -123,7 +128,15 @@ export function ProgressReport({ plan, go }: Context) {
               {plan.remaining.join(", ") ||
                 (r ? "No missed questions." : "No missed questions so far.")}
             </p>
-            {r&&<><h4>Still difficult after hints</h4><p>{[...new Set(gaps.map(q=>q.name))].join(", ")||"No remaining missed items."}</p></>}
+            {r && (
+              <>
+                <h4>Still difficult after hints</h4>
+                <p>
+                  {[...new Set(gaps.map((q) => q.name))].join(", ") ||
+                    "No remaining missed items."}
+                </p>
+              </>
+            )}
             {teach.evaluation && (
               <>
                 <h4>Teach-back estimate · {teach.evaluation.score}/100</h4>
@@ -131,16 +144,33 @@ export function ProgressReport({ plan, go }: Context) {
               </>
             )}
           </Card>
-          {r&&<Card className="stack">
-            <h3>Review your answers</h3>
-            {plan.review.map((q,i)=><details className="review-row" key={i}>
-            <summary>{i+1}. {q.name} · {q.correct?"Correct":q.corrected?"Corrected with a hint":"Needs review"}</summary>
-            <p>{q.prompt}</p>
-            <small>Your first answer</small><p>{q.answer}</p>
-            {!q.correct&&<><small>Correct answer</small><p>{q.correct_answer}</p></>}
-            <div className="bubble">{q.explanation}</div>
-            </details>)}
-          </Card>}
+          {r && (
+            <Card className="stack">
+              <h3>Review your answers</h3>
+              {plan.review.map((q, i) => (
+                <details className="review-row" key={i}>
+                  <summary>
+                    {i + 1}. {q.name} ·{" "}
+                    {q.correct
+                      ? "Correct"
+                      : q.corrected
+                        ? "Corrected with a hint"
+                        : "Needs review"}
+                  </summary>
+                  <p>{q.prompt}</p>
+                  <small>Your first answer</small>
+                  <p>{q.answer}</p>
+                  {!q.correct && (
+                    <>
+                      <small>Correct answer</small>
+                      <p>{q.correct_answer}</p>
+                    </>
+                  )}
+                  <div className="bubble">{q.explanation}</div>
+                </details>
+              ))}
+            </Card>
+          )}
         </div>
         <aside className="stack">
           <Card className="stack">
@@ -149,7 +179,13 @@ export function ProgressReport({ plan, go }: Context) {
               {r?.recommendation ??
                 "Continue where you left off. Your answers have been saved."}
             </p>
-            <Button onClick={() => r && plan.remaining.length ? go("tutor",revisit):go(r ? "roadmap" : plan.stage)}>
+            <Button
+              onClick={() =>
+                r && plan.remaining.length
+                  ? go("tutor", revisit)
+                  : go(r ? "roadmap" : plan.stage)
+              }
+            >
               {r ? "Review lessons" : "Continue learning"}
               <ArrowRight size={16} />
             </Button>

@@ -20,6 +20,7 @@ def client(monkeypatch):
     for var in ("QDRANT_URL", "ASSEMBLYAI_API_KEY", "LEARNING_EMBEDDINGS"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("LEARNING_LLM", "off")
+    monkeypatch.setenv("LEARNING_EMBEDDINGS", "lexical")
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
     )

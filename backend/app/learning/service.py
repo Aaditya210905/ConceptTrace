@@ -101,16 +101,18 @@ def view(session, plan):
         for q in sorted(answered, key=lambda a: a.position):
             problem = q.problem
             retry = retries.get(q.position)
-            review.append({
-                "prompt": problem["prompt"],
-                "concept": problem["concept"],
-                "name": NOTES[problem["concept"]].name,
-                "answer": problem["options"][q.choice],
-                "correct_answer": problem["options"][problem["key"]],
-                "correct": q.correct,
-                "corrected": bool(retry and retry.correct),
-                "explanation": NOTES[problem["concept"]].rule,
-            })
+            review.append(
+                {
+                    "prompt": problem["prompt"],
+                    "concept": problem["concept"],
+                    "name": NOTES[problem["concept"]].name,
+                    "answer": problem["options"][q.choice],
+                    "correct_answer": problem["options"][problem["key"]],
+                    "correct": q.correct,
+                    "corrected": bool(retry and retry.correct),
+                    "explanation": NOTES[problem["concept"]].rule,
+                }
+            )
     return {
         "review": review,
         "id": plan.id,

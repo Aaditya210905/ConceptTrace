@@ -69,7 +69,16 @@ export type Plan = {
   answered: number;
   correct: number;
   remaining: string[];
-  review: {prompt:string;concept:string;name:string;answer:string;correct_answer:string;correct:boolean;corrected:boolean;explanation:string}[];
+  review: {
+    prompt: string;
+    concept: string;
+    name: string;
+    answer: string;
+    correct_answer: string;
+    correct: boolean;
+    corrected: boolean;
+    explanation: string;
+  }[];
   result: {
     final: number;
     assisted: number;

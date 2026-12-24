@@ -3,6 +3,7 @@ import os
 
 from langchain_openai import ChatOpenAI
 from langsmith import tracing_context
+from openai import OpenAIError
 from pydantic import BaseModel, Field
 
 
@@ -56,11 +57,21 @@ def generate(instructions, payload, schema):
             "Return one valid JSON object only, satisfying this schema: "
             + json.dumps(schema.model_json_schema())
         )
+        response_format = {"type": "json_object"}
+        if backend == "ollama":
+            response_format = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": schema.__name__,
+                    "strict": True,
+                    "schema": schema.model_json_schema(),
+                },
+            }
         with tracing_context(enabled=False):
-            answer = model.bind(response_format={"type": "json_object"}).invoke(
+            answer = model.bind(response_format=response_format).invoke(
                 [("system", system), ("human", json.dumps(payload, ensure_ascii=False))]
             )
         return schema.model_validate_json(answer.content)
-    except Exception:
+    except (ValueError, TypeError, AttributeError, KeyError, RuntimeError, OpenAIError):
         # No automatic retry, cross-provider disclosure or student input in logs.
         return None

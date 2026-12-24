@@ -7,7 +7,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from .curriculum import NOTES
-from .models import Base, Resource
+from .models import Resource
 from .repository import engine
 
 
@@ -52,7 +52,7 @@ if __name__ == "__main__":
     parser.add_argument("path")
     parser.add_argument("source")
     args = parser.parse_args()
-    Base.metadata.create_all(engine)
+    Resource.__table__.create(engine, checkfirst=True)
     rows = list(chunks(args.path, args.concept, args.source))
     if not rows:
         parser.error("The PDF did not contain extractable text.")
