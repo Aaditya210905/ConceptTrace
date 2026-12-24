@@ -70,6 +70,8 @@ class GenerationError(Exception):
 
 
 async def _generate(config, messages, schema, strict, timeout, *, plain_json=False):
+    from .config import MAX_OUTPUT_TOKENS
+
     # Some upstreams send keep-alive bytes while queuing. Bound the whole operation,
     # including time spent waiting between those bytes.
     async with asyncio.timeout(timeout), AsyncOpenAI(
@@ -77,9 +79,10 @@ async def _generate(config, messages, schema, strict, timeout, *, plain_json=Fal
     ) as client:
         if strict:
             return await client.chat.completions.parse(
-                model=config.model, messages=messages, response_format=schema, store=False
+                model=config.model, messages=messages, response_format=schema, store=False,
+                max_completion_tokens=MAX_OUTPUT_TOKENS,
             )
-        options = {"max_tokens": 6000}
+        options = {"max_tokens": MAX_OUTPUT_TOKENS}
         if config.name == "OpenRouter":
             options["response_format"] = {"type": "json_object"}
             if config.model.startswith("nvidia/nemotron-3.5-lightning"):
@@ -169,7 +172,7 @@ async def _assessment(config, messages, schema, strict, timeout):
             reminder = (
                 "The previous output was incomplete or invalid. Generate a fresh, concise JSON "
                 "object with all required fields. Respect the exact item counts requested above. "
-                "Use unique prompts and three distinct short choices per item. No commentary or markdown."
+                "Use unique prompts and follow the requested answer format. No commentary or markdown."
             )
             messages = [{**messages[0], "content": messages[0]["content"] + "\n" + reminder}, *messages[1:]]
         elif failure.reason == "request_rejected" and failure.status == 400 and (

@@ -4,11 +4,24 @@
 
 Open **Start diagnosis** and type the topic or question in your own words. Set the level, difficulty and optional goal. Selecting **Create assessment with AI** sends these details to the configured AI provider for questions and follow-ups. Leave out personal information. The server uses the root `.env` provider configuration. The generated answer key can contain errors. Check important conclusions against a trusted source.
 
-For temporary provider failures or incomplete questions, the server can make one more request to the same provider within a total of 150 seconds. If generation still fails, use **Try again** to keep your inputs. For a rate limit, wait before retrying. If the session was saved but starting the quiz failed, retrying with the same settings reuses the saved questions. Server warnings show the provider, attempt, failure category and upstream status without recording the topic or model response.
+For temporary provider failures or incomplete questions, the server can make one more request to the same provider within the configured timeout. If generation still fails, use **Retry with AI** to keep your inputs. For a rate limit, wait before retrying. If the session was saved but starting the quiz failed, retrying with the same settings reuses the saved questions. Server warnings show the provider, attempt, failure category and upstream status without recording the topic or model response.
 
-The assessment normally uses seven questions. Skips can extend it to twelve. The model infers the subject and prerequisites from the learner’s input. A configured provider is required for new assessments. The [session contract](../contracts/api-contract.md#any-topic) and learning handoff remain unchanged. Restart the backend after changing providers. Restart or rebuild the preview after editing its source.
+The model chooses the subject, supporting skills, question counts and formats for the learner’s goal. Each skill starts with at least two questions. Confident, correct answers with sound explanations can shorten the run. Uncertain answers can trigger more checks. The app supports two-option, multiple-choice and exact numeric questions. A configured provider is required for new assessments. The [session contract](../contracts/api-contract.md#any-topic) and learning handoff remain unchanged. Restart the backend after changing providers. Restart or rebuild the preview after editing its source.
 
 For a walkthrough of the current code, read [How Aaditya’s diagnosis module works](diagnosis-explained.md). It explains the design decisions, follows one assessment through the system and identifies what still needs integration.
+
+## Assessment settings
+
+Set these optional values in the root `.env` and restart the backend. Defaults work without editing the file. The question limit includes skips and follow-ups. Each session keeps its original limit. The landing and setup pages read the current limits from `/api/v1/diagnosis/subjects`.
+
+| Variable | Default | Accepted range |
+|---|---:|---:|
+| `DIAGNOSIS_MAX_QUESTIONS` | 12 | 4–40 |
+| `LLM_MAX_OUTPUT_TOKENS` | 6000 | 256–65536 |
+| `LLM_GENERATION_TIMEOUT_SECONDS` | 150 | 5–600 |
+| `LLM_FOLLOWUP_TIMEOUT_SECONDS` | 25 | 5–300 |
+
+The model and provider can impose lower token limits. A larger question budget gives the model room for more checks. It does not require a longer quiz. The v1 scoring rules still require two scored answers per skill and use the same thresholds for every subject. Old reports remain immutable.
 
 ## Run the implementation
 
@@ -37,7 +50,7 @@ Visit [ConceptTrace](http://localhost:3000/) and [FastAPI docs](http://127.0.0.1
 
 The preview copies only the diagnosis features and routes into its ignored `.run/` shell. Edit `frontend/src` and rerun the build after changes. For development use `npm run dev` and restart that command to copy changes. The preview has its own dependencies and leaves the shared Next.js config untouched.
 
-Local startup migrates and seeds `data/diagnosis.sqlite3`. Guest tokens last up to seven days in the same tab. Use synthetic data. For saved assessments, selecting a listed reason works offline. Free text requires consent and an available provider. Without either, exact answer grading continues and the explanation stays unreviewed.
+Local startup migrates `data/diagnosis.sqlite3`. Guest tokens last up to seven days in the same tab. Use synthetic data. For saved assessments, selecting a listed reason works offline. Free text requires consent and an available provider. Without either, exact answer grading continues and the explanation stays unreviewed.
 
 ### Optional AI review
 
@@ -66,7 +79,7 @@ set BROWSER_CHANNEL=msedge
 node smoke.mjs
 ```
 
-The browser smoke test uses a local Edge installation and both running servers. It creates one synthetic local session. For Supabase, set backend keys as described below, run migrations and seed explicitly, and supply `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_API_URL` to the frontend build. Use the repository root as the Render build root because the API reads the shared concept catalog. Use a database owner for migrations. The managed tables have PostgreSQL row-level security enabled without direct browser policies. The API needs the owner role or a dedicated server role with appropriate access.
+The default Edge smoke test simulates provider availability. Set `SMOKE_LIVE=1` to create a test session using your configured provider and database. This can consume quota. For Supabase, set backend keys as described below, run migrations, and supply `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_API_URL` to the frontend build. Use a database owner for migrations. The managed tables have PostgreSQL row-level security enabled without direct browser policies. The API needs the owner role or a dedicated server role with appropriate access.
 
 ## Original plan and implementation reference
 
@@ -277,7 +290,7 @@ Read the database URL from settings in Alembic’s `migrations/env.py`. Import t
 ..\venv\python.exe -m alembic current
 ```
 
-Write an idempotent curriculum loader, for example `app/diagnosis/curriculum/seed.py`, that validates all references and upserts by stable IDs. Seed twice on a disposable database and check that row counts stay constant. Preserve question versions already used by assessments.
+New assessments save their generated questions with the session. Existing sessions load their original bank from the database. The static catalogue is a legacy test fixture.
 
 ## 5. Implement the ten diagnosis endpoints
 
@@ -285,8 +298,8 @@ Use `router.py` for HTTP and dependencies, `schemas.py` for public request and r
 
 | Call | Input | Expected result |
 |---|---|---|
-| GET `/subjects` | None | Public list of available subject IDs and labels |
-| GET `/topics?subject_id=mathematics` | Subject ID | Public topic IDs, names, levels and prerequisite IDs |
+| GET `/subjects` | None | Free-text mode, provider name and configured assessment limits |
+| GET `/topics` (deprecated) | None | Empty array |
 | POST `/sessions` | Onboarding JSON below | 201 with a new `session_id` associated with the bearer identity |
 | POST `/assessment/start` | `{"session_id":"<uuid>"}` | Create or resume, return `assessment_id`, state and revision |
 | GET `/assessment/{id}/next` | Assessment UUID | Current public question, options and revision. Repeated reads give the same question. |
@@ -300,8 +313,9 @@ Example session request for the proposed onboarding fields
 
 ```json
 {
-  "subject_id": "mathematics",
-  "topic_id": "fraction_comparison",
+  "subject_id": "custom",
+  "topic": "Comparing fractions",
+  "consent": true,
   "level": "Beginner",
   "difficulty": "easy",
   "confidence": 3,
@@ -397,14 +411,14 @@ Select the first applicable branch, choosing an unused, relevant item each time.
 
 | Observation | Next action |
 |---|---|
-| Twelve items reached or no eligible unused item | Finish and mark unsupported findings unknown. |
+| Session budget reached or no eligible unused item | Finish and mark unsupported findings unknown. |
 | Correct choice with contradictory explanation | Give a counterexample. A learner who picked 3/5 over 4/8 because “smaller denominator always wins” should next compare 1/6 and 2/8. The larger fraction is 2/8. |
 | Wrong answer with a specific faulty rule | Probe the corresponding direct prerequisite. A repeated error prompts a simpler check or a different prerequisite to rule out competing explanations. |
 | Sound method with calculation error | Ask a parallel computation before diagnosing a concept gap. |
 | Skip, insufficient evidence or confidence 1–2 | Use a clarification or equivalent item. Keep the learner’s self-rating separate from evidence strength. |
 | Correct with sound reasoning | Increase difficulty or check transfer with a fresh example. |
 
-Aim for three graded answers on the target and two per prerequisite, including indirect prerequisites. Use saved questions first. After skips, a custom session may request one batch of replacement questions from the original provider. Stop at 12 presentations or when no eligible item remains. Never repeat a question to manufacture support.
+Use the saved plan for each skill, with a minimum of two graded answers. Use saved questions first. After skips, a custom session may request one batch of replacement questions from the original provider. Stop at the saved budget or when no eligible item remains. Never repeat a question to manufacture support.
 
 ### A6 · Calculate scores and select the earliest supported weakness
 
@@ -441,7 +455,7 @@ Use the existing shared design tokens, light background, indigo actions, teal ac
 |---|---|---|
 | `/` | Assessment overview, three steps and **Start diagnosis**. | A guest can begin without creating a password. |
 | `/diagnose` | Free-text topic, level, difficulty, confidence, optional goal and generation consent. | Prevent empty topics and duplicate starts. Preserve the input when retrying. |
-| `/diagnose/assessment?assessmentId=…` | Render MCQ, number, explanation and faulty-step variants, reasoning, confidence slider, unsure and submit. Show “Question 3 of up to 12”. | Restore using status and next on refresh. Disable submit in flight, retain draft on failure and reset only on acceptance. |
+| `/diagnose/assessment?assessmentId=…` | Render MCQ, number, explanation and faulty-step variants, reasoning, confidence slider, unsure and submit. Show the question number and saved budget. | Restore using status and next on refresh. Disable submit in flight, retain draft on failure and reset only on acceptance. |
 | `/diagnose/analysis?assessmentId=…` | Check status. Generate the report once when ready and resume an existing report by ID. | A lost response can be retried safely. Show real progress and a retry action. |
 | `/diagnose/graph?sessionId=…` | Interactive prerequisite graph with details on selection. Reuse it inside the report. | Each arrow leads from prerequisite to dependent. A keyboard-accessible list presents the same findings. |
 | `/diagnose/report?diagnosisId=…` | Read the saved snapshot, show overview, accuracy, strengths, gaps, possible misconception, attempt evidence, ordered focus and final button. | Refresh preserves the report. A different guest gets no private content. |
@@ -470,7 +484,6 @@ After the new files and database settings exist, start the backend from the repo
 conda activate venv/
 cd backend
 ..\venv\python.exe -m alembic upgrade head
-..\venv\python.exe -m app.diagnosis.curriculum.seed
 ..\venv\python.exe -m pytest tests/diagnosis -q
 ..\venv\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
@@ -492,7 +505,7 @@ Open [the shared frontend](http://localhost:3000/). Use the configured API base,
 |---|---|
 | `test_grading.py` | Nine prototype answers, equivalent rationals, negatives, valid equation solutions, malformed syntax and zero denominators. Model output cannot change a grade. |
 | `test_graph.py` | Missing concept, cycle rejection, ancestor direction, independent branches, stable ordering and untested ancestors. |
-| `test_workflow.py` | Worked run, correct answer with wrong reasoning, calculation slip, all unsure, difficult follow-up, repeated error, no repeats and twelve-item stop. Mock provider timeout and invalid JSON. |
+| `test_workflow.py` | Worked run, correct answer with wrong reasoning, calculation slip, all unsure, difficult follow-up, repeated error, no repeats and configured budget. Mock provider timeout and invalid JSON. |
 | `test_scoring.py` | One observation remains unknown, thresholds at 50 and 80, weighted mean, zero evidence, contradictory signals and no false root. |
 | `test_api.py` | Two independent guests, missing token, expired token, duplicate submission, simultaneous stale answer, refresh, premature generation and immutable repeated retrieval. |
 | `test_contract.py` | Validate real report and agreed samples. Reject invalid UUIDs, unknown IDs, dangling graph edges, mismatched counts, foreign attempts and unsupported versions. |
@@ -508,8 +521,8 @@ Open [the shared frontend](http://localhost:3000/). Use the configured API base,
 
 ## 9. Deploy the backend and prepare the evidence
 
-1. Configure Supabase integration credentials privately, verify the intended database target, apply the reviewed migration chain once and seed the catalog. Check that a restart retains sessions. Avoid running migrations on every worker start.
-2. Create a [Render Python web service](https://render.com/docs/deploy-fastapi) for the reviewed branch. Set root directory to `backend`, build command to `pip install -r requirements.txt`, start command to `uvicorn app.main:app --host 0.0.0.0 --port $PORT` and health path to `/health`. Use Python 3.12 and set private variables in the hosting dashboard. If runtime code reads root-level `contracts/`, use the repository root instead, install with `pip install -r backend/requirements.txt` and start with `uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT`. Test the deployed seed and schema paths.
+1. Configure Supabase integration credentials privately, verify the intended database target, apply the reviewed migration chain once. Check that a restart retains sessions. Avoid running migrations on every worker start.
+2. Create a [Render Python web service](https://render.com/docs/deploy-fastapi) for the reviewed branch. Set root directory to `backend`, build command to `pip install -r requirements.txt`, start command to `uvicorn app.main:app --host 0.0.0.0 --port $PORT` and health path to `/health`. Use Python 3.12 and set private variables in the hosting dashboard. If runtime code reads root-level `contracts/`, use the repository root instead, install with `pip install -r backend/requirements.txt` and start with `uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT`. Test the deployed schema and session creation.
 3. Share the deployed API base ending in `/api/v1` with the frontend owner. Set `FRONTEND_URL` to the actual deployed frontend origin. Recheck guest access, cold start, refresh, cross-user isolation, report retrieval and handoff in a private window. Exercise the AI fallback in a test environment.
 4. Keep synthetic data for the public walkthrough. For an optional pilot, invite 10–20 consenting college students if available. Explain what is collected, minimize stored responses and report aggregates. Keep consent for sending text to an AI provider separate. Document sample size and limitations.
 

@@ -36,9 +36,6 @@
 .ct .sample,.ct .insight,.ct .panel{border:1px solid #e1e1ef;box-shadow:0 14px 46px -18px #34296838,0 2px 6px #21196506;border-radius:22px;background:white}
 .ct .sample{width:min(390px,100%);padding:26px}
 .ct .sample h2{font-size:23px;margin:20px 0}
-.ct .breakdown{display:flex;gap:6px;margin-bottom:18px}
-.ct .breakdown span{flex:1;height:14px;border-radius:5px;background:var(--primary)}
-.ct .breakdown span:nth-child(n+4){background:#25a795}
 .ct .sample p{margin-top:8px}
 .ct .sample strong{color:var(--primary);margin-right:5px}
 .ct .sample p:last-child strong{color:#147c71}

@@ -29,16 +29,18 @@ function Setup(){
   const [topic,setTopic] = useState("")
   const [confidence,set] = useState(3)
   const subjects = useQuery({queryKey:["subjects"],queryFn:()=>request<Subject[]>("subjects")})
-  const provider = subjects.data?.find(s=>s.id==="custom")?.ai_provider
+  const settings = subjects.data?.find(s=>s.id==="custom")
+  const provider = settings?.ai_provider
   const saved = useRef<{key:string; session:{session_id:string}} | null>(null)
   const start = useMutation({mutationFn:async(fields:FormData)=>{
+    if (!settings) throw new Error("Assessment settings are unavailable.")
     const payload = {subject_id:"custom",topic:topic.trim(),consent:fields.has("consent"),
       level:fields.get("level"), difficulty:fields.get("difficulty"),
       objective:fields.get("objective"), confidence}
     const key = JSON.stringify(payload)
     // If only /assessment/start failed, reuse the generated questions on retry.
     if (saved.current?.key !== key) {
-      const session = await request<{session_id:string}>("sessions",payload,175000)
+      const session = await request<{session_id:string}>("sessions",payload,(settings.generation_timeout_seconds+25)*1000)
       saved.current = {key,session}
     }
     return request<Status>("assessment/start",saved.current.session)
@@ -52,7 +54,7 @@ function Setup(){
   }}>
     <Link href="/" className="muted"><ArrowLeft size={16}/> Home</Link>
     <h1>What do you want to learn?</h1>
-    <p>Describe your topic in your own words. We’ll create seven questions to check what you know and which skills to practice first.</p>
+    <p>Describe your topic in your own words. Your assessment adapts to your topic and answers.{settings && ` You’ll see up to ${settings.max_questions} questions.`}</p>
     <fieldset className="setupFields" disabled={start.isPending}>
       <label>Topic<input name="topic" required maxLength={120} value={topic} onChange={e=>setTopic(e.target.value)}
         placeholder="Type any topic or question"/></label>
@@ -71,11 +73,11 @@ function Setup(){
       disabled={start.isPending || !topic.trim() || !provider} className="primary">
       {start.isPending?"Creating your assessment…":start.error?"Retry with AI":"Create assessment with AI"} <ArrowRight size={17}/>
     </button>
-    {start.isPending && <p role="status">Preparing questions and checking prerequisites. Slow providers can take up to 2½ minutes.</p>}
+    {start.isPending && <p role="status">Preparing questions and checking prerequisites. This can take up to {settings?.generation_timeout_seconds} seconds.</p>}
   </form>
 }
 
-function Answer({q,id,advance}:{q:Question;id:string;advance:(state:string)=>void}){
+function Answer({q,id,advance,timeout}:{q:Question;id:string;timeout:number;advance:(state:string)=>void}){
   const [answer,choose]=useState("")
   const [reason,explain]=useState("")
   const [confidence,set]=useState(3)
@@ -84,10 +86,10 @@ function Answer({q,id,advance}:{q:Question;id:string;advance:(state:string)=>voi
   const submit=useMutation({mutationFn:(skip:boolean)=>request<Status>("assessment/"+id+"/answer",{
     revision:q.revision,question_id:q.question_id,submission_id:submissionId,
     confidence,answer:skip?null:answer,reasoning:skip?"":reason,skipped:skip,consent:!skip&&consent
-  },45000),onSuccess:data=>advance(data.state)})
+  },timeout),onSuccess:data=>advance(data.state)})
   return <form onSubmit={e=>{e.preventDefault();submit.mutate(false)}}>
     <h1>{q.prompt}</h1>
-    {q.options.length?<div className={q.options.length>2?"choices answer written":"choices answer"}>{q.options.map(o=>
+    {q.options.length?<div className={q.kind==="binary" || q.options.length>2?"choices answer written":"choices answer"}>{q.options.map(o=>
       <button key={o} type="button" aria-label={o} aria-pressed={o===answer} onClick={()=>choose(o)}>
         {/^\d+\/\d+$/.test(o)?<span dangerouslySetInnerHTML={{__html:katex.renderToString("\\dfrac{"+o.replace("/","}{")+"}")}}/>:o}
       </button>)}</div>:<label>Your answer<input value={answer} placeholder="Enter a number or fraction" onChange={e=>choose(e.target.value)} maxLength={80}/></label>}
@@ -125,7 +127,7 @@ function Assessment({id}:{id:string}){
     <div className="between"><span className="eyebrow">{status.data.topic_name||title(status.data.topic_id)}</span>
       <small>Question {next.data.revision+1} of up to {status.data.budget}</small></div>
     <progress max={status.data.budget} value={next.data.revision+1}/>
-    <Answer key={next.data.question_id} q={next.data} id={id} advance={state=>state==="in_progress"?status.refetch():finish()}/>
+    <Answer key={next.data.question_id} q={next.data} id={id} timeout={(status.data.followup_timeout_seconds+20)*1000} advance={state=>state==="in_progress"?status.refetch():finish()}/>
   </section>
 }
 

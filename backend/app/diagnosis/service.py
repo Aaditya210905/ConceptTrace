@@ -8,18 +8,20 @@ from sqlalchemy.exc import IntegrityError
 from langsmith import tracing_context
 
 from ..core.database import engine
+from ..core import config
 from ..contracts.diagnosis_report import DiagnosisReport
 from . import models as m
-from .agents.workflow import workflow, summaries, coverage, LIMIT, TARGET_GOAL
+from .agents.workflow import workflow, summaries, coverage
 from .curriculum.generated import load, replacements, save_questions
-from .curriculum.bank import AUTHORED
+from .curriculum.bank import LEGACY_BUDGET
 from .repository import get_owned_report, owned, history
 
 
 def status(row):
     return dict(assessment_id=row["id"], session_id=row["session_id"], topic_id=row["topic_id"],
                 topic_name=row["payload"].get("topic_name"), state=row["state"], revision=row["revision"], answered=row["revision"],
-                budget=LIMIT, diagnosis_id=row["diagnosis_id"])
+                followup_timeout_seconds=config.FOLLOWUP_TIMEOUT,
+                budget=row["payload"].get("budget", LEGACY_BUDGET), diagnosis_id=row["diagnosis_id"])
 
 
 def fingerprint(data):
@@ -55,27 +57,19 @@ def answer(aid, user, data):
         raise HTTPException(422, "Enter a valid answer for this question") from exc
     extra = {}
     entries = turn["history"]
-    if (not turn["next_id"] and curriculum is not AUTHORED and len(entries) < LIMIT
+    if (not turn["next_id"] and row.payload.get("generation_provider") and len(entries) < curriculum.budget
             and any(a["correct"] is not None for a in entries)):
         gaps = list(coverage(row.topic_id, entries, curriculum))
         # Give each missing skill a turn before assigning a second replacement.
-        needed = [cid for i in range(TARGET_GOAL) for cid, _, missing in gaps if missing > i]
-        extra = replacements(curriculum, row.payload, needed[:LIMIT - len(entries)])
+        rounds = max(missing for _, _, missing in gaps)
+        needed = [cid for i in range(rounds) for cid, _, missing in gaps if missing > i]
+        extra = replacements(curriculum, row.payload, needed[:curriculum.budget - len(entries)])
         if extra:
             turn["next_id"] = next(iter(extra))
     state = "in_progress" if turn["next_id"] else "ready_for_report"
     response = dict(attempt_id=str(attempt_id), revision=row.revision+1, answered=row.revision+1, state=state)
     with engine.begin() as db:
         next_id = turn["next_id"]
-        # Older installations may have seeded the maths bank before foundational items existed.
-        if next_id and curriculum is AUTHORED and curriculum.questions[next_id]["concept"] in {"equal_parts", "subtraction"}:
-            if not db.scalar(select(m.questions.c.id).where(m.questions.c.id == next_id)):
-                try:
-                    with db.begin_nested():
-                        save_questions(db, {next_id: curriculum.questions[next_id]})
-                except IntegrityError:
-                    if not db.scalar(select(m.questions.c.id).where(m.questions.c.id == next_id)):
-                        raise
         updated = db.execute(m.assessments.update().where(
             m.assessments.c.id == aid, m.assessments.c.revision == row.revision,
             m.assessments.c.current == data.question_id,

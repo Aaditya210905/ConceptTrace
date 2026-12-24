@@ -2,7 +2,6 @@ from typing import Literal
 from uuid import UUID
 from pydantic import Field, model_validator
 from ..contracts.diagnosis_report import Strict
-from .curriculum.bank import TOPICS
 
 
 class Profile(Strict):
@@ -10,11 +9,6 @@ class Profile(Strict):
     difficulty: Literal["easy", "medium", "hard"]
     confidence: int = Field(ge=1, le=5)
     objective: str = Field(max_length=240)
-
-
-class Preferences(Profile):
-    subject_id: Literal["mathematics"]
-    topic_id: Literal[*TOPICS]
 
 
 class CustomPreferences(Profile):

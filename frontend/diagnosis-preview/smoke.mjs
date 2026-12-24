@@ -15,11 +15,12 @@ try {
     let available = false
     await page.route('**/diagnosis/subjects',route=>{
       const ai_provider = available ? 'Test provider' : null
-      available = true
-      return route.fulfill({json:[{id:'custom',ai_provider}],headers:{'access-control-allow-origin':'*'}})
+      if(new URL(page.url()).pathname==='/diagnose') available = true
+      return route.fulfill({json:[{id:'custom',ai_provider,max_questions:11,generation_timeout_seconds:50}],headers:{'access-control-allow-origin':'*'}})
     })
   }
   await page.goto(process.env.PREVIEW_URL || 'http://localhost:3000/')
+  if(!live) await page.getByText(/Up to 11 questions/).waitFor()
   assert.equal(await page.getByText('Try demo').count(),0)
   await page.locator('main').getByRole('link',{name:'Start diagnosis'}).click()
   const topic = page.getByRole('textbox',{name:'Topic',exact:true})
@@ -30,6 +31,7 @@ try {
   const text = 'How does recursion work in Python?'
   if(!live){
     await topic.fill(text)
+    await page.getByText(/up to 11 questions/).waitFor()
     await button('Check again').waitFor()
     assert.ok(await create.isDisabled())
     await button('Check again').click()
@@ -57,18 +59,27 @@ try {
     assert.equal(payload.consent,true)
     assert.equal(payload.topic,text)
     assert.ok(!('topic_id' in payload))
-    for(let i=0;i<7;i++){
-      await page.getByText('Question '+(i+1)+' of up to 12').waitFor({timeout:i===0?180000:15000})
-      if(i===1) await page.reload()
-      await page.locator('.answer button').first().click()
+    const progress = page.getByText(/^Question \d+ of up to \d+$/)
+    await progress.waitFor({timeout:650000})
+    const budget = Number((await progress.innerText()).split(' ').pop())
+    let answered = 0
+    while(answered < budget){
+      if(answered===1) await page.reload()
+      await progress.waitFor()
+      if(await page.locator('.answer button').count()) await page.locator('.answer button').first().click()
+      else await page.getByLabel('Your answer').fill('1')
       await button('I’m unsure').click()
+      const response = page.waitForResponse('**/diagnosis/assessment/*/answer')
       await button('Submit answer').click()
+      answered++
+      if((await (await response).json()).state==='ready_for_report') break
+      await page.getByText('Question '+(answered+1)+' of up to '+budget).waitFor()
     }
-    await page.getByText(/of 7 graded answers correct/).waitFor()
+    await page.getByText(new RegExp('of '+answered+' graded answers correct')).waitFor()
     const url=page.url()
     await page.reload()
     await page.locator('.react-flow__node').first().waitFor()
-    assert.equal(await page.locator('.react-flow__node').count(),3)
+    assert.ok(await page.locator('.react-flow__node').count()>=2)
     assert.equal(await page.getByText(/Need more evidence/).count(),0)
     await page.waitForTimeout(500)
     const link=page.getByRole('link',{name:'Start Personalized Learning'})

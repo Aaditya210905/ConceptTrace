@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from ..contracts.diagnosis_report import MIN_EVIDENCE
 
 ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(ROOT / ".env")
@@ -15,3 +16,19 @@ if not LOCAL and not (SUPABASE_URL.startswith("https://") and PUBLISHABLE_KEY):
 if LOCAL and (os.getenv("RENDER") or os.getenv("APP_ENV") == "production"):
     raise RuntimeError("Configure Supabase before deploying")
 FRONTEND = os.getenv("FRONTEND_URL") or "http://localhost:3000"
+
+
+def bounded_int(name, default, minimum, maximum):
+    try:
+        value = int(os.getenv(name, "") or default)
+    except ValueError:
+        raise RuntimeError(f"{name} must be an integer") from None
+    if not minimum <= value <= maximum:
+        raise RuntimeError(f"{name} must be between {minimum} and {maximum}")
+    return value
+
+
+MAX_QUESTIONS = bounded_int("DIAGNOSIS_MAX_QUESTIONS", 12, 2 * MIN_EVIDENCE, 40)
+GENERATION_TIMEOUT = bounded_int("LLM_GENERATION_TIMEOUT_SECONDS", 150, 5, 600)
+FOLLOWUP_TIMEOUT = bounded_int("LLM_FOLLOWUP_TIMEOUT_SECONDS", 25, 5, 300)
+MAX_OUTPUT_TOKENS = bounded_int("LLM_MAX_OUTPUT_TOKENS", 6000, 256, 65536)

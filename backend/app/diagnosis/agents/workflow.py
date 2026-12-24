@@ -3,13 +3,10 @@ import networkx as nx
 from langgraph.graph import END, START, StateGraph
 
 from ...core import llm
-from ..curriculum.bank import AUTHORED, Curriculum
+from ...contracts.diagnosis_report import MIN_EVIDENCE
+from ..curriculum.bank import Curriculum
 from ..schemas import Submission
 from ..validators.math import grade
-
-LIMIT = 12
-MIN_EVIDENCE = 2
-TARGET_GOAL = 3
 
 
 def evidence_value(entry):
@@ -17,7 +14,7 @@ def evidence_value(entry):
     return entry["value"] if entry["value"] is not None else entry.get("answer_value")
 
 
-def summaries(topic, history, curriculum=AUTHORED):
+def summaries(topic, history, curriculum):
     ids = curriculum.order(topic)
     weak, strong, findings, nodes, details = [], [], [], [], {}
     for skill in ids:
@@ -76,12 +73,17 @@ def coverage(topic, history, curriculum):
     for skill in [*direct, *deeper, topic]:
         rows = [a for a in history if a["concept"] == skill]
         count = sum(evidence_value(a) is not None for a in rows)
-        goal = TARGET_GOAL if skill == topic else MIN_EVIDENCE
+        # Previous sessions used three checks on the target, two on prerequisites.
+        goal = curriculum.goals.get(skill, 3 if skill == topic else MIN_EVIDENCE)
+        if curriculum.goals and count >= MIN_EVIDENCE and all(
+            a["correct"] and a["label"] == "sound" and a["confidence"] >= 3 for a in rows
+        ):
+            goal = MIN_EVIDENCE
         yield skill, len(rows) < goal, max(0, goal - count)
 
 
-def choose(topic, history, curriculum=AUTHORED):
-    if len(history) >= LIMIT:
+def choose(topic, history, curriculum):
+    if len(history) >= curriculum.budget:
         return None
     seen = {a["question"] for a in history}
     last = history[-1]
@@ -118,7 +120,7 @@ class Turn(TypedDict, total=False):
 
 
 def question_for(state):
-    return state.get("curriculum", AUTHORED).questions[state["submission"].question_id]
+    return state["curriculum"].questions[state["submission"].question_id]
 
 
 def validate(state):
@@ -131,7 +133,7 @@ def analyze(state):
     question = question_for(state)
     label = question["reasons"].get(s.reasoning, "insufficient")
     if not s.skipped and label == "insufficient" and s.reasoning.strip() and s.consent:
-        label = llm.analyze(question, s.reasoning, state["correct"], state.get("curriculum", AUTHORED).rules[question["concept"]])
+        label = llm.analyze(question, s.reasoning, state["correct"], state["curriculum"].rules[question["concept"]])
     return {"label": label if not s.skipped else "unsure"}
 
 
@@ -140,7 +142,7 @@ def classify(state):
     q = question_for(state)
     weights = {"sound": 1 if correct else .4, "trap": .3 if correct else 0, "incomplete": .7}
     summary = f'{q["prompt"]} Answered {s.answer}.'
-    if q["kind"] == "choice" and state.get("curriculum", AUTHORED) is AUTHORED:
+    if q["kind"] == "choice" and len(q["options"]) == 2:
         summary = f'Chose {s.answer} from {" and ".join(q["options"])}.'
     return {"entry": dict(id=state["attempt_id"], question=s.question_id, concept=q["concept"],
                           correct=correct, label=label, value=weights.get(label), weight=q["weight"],
@@ -150,11 +152,11 @@ def classify(state):
 
 def probe(state):
     history = state["history"] + [state["entry"]]
-    return {"history": history, "next_id": choose(state["topic"], history, state.get("curriculum", AUTHORED))}
+    return {"history": history, "next_id": choose(state["topic"], history, state["curriculum"])}
 
 
 def diagnose(state):
-    return {"result": summaries(state["topic"], state["history"], state.get("curriculum", AUTHORED))[0]}
+    return {"result": summaries(state["topic"], state["history"], state["curriculum"])[0]}
 
 
 graph = StateGraph(Turn)

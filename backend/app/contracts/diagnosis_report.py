@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+MIN_EVIDENCE = 2
 Score = Annotated[float, Field(ge=0, le=100)]
 Level = Literal["Low", "Medium", "High"]
 
@@ -15,7 +16,7 @@ class Strength(Strict):
     concept_id: str
     concept_name: str
     mastery_score: Score
-    evidence_count: int = Field(ge=2)
+    evidence_count: int = Field(ge=MIN_EVIDENCE)
 
 
 class Gap(Strength):

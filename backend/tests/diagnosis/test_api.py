@@ -19,10 +19,15 @@ with patch.dict(os.environ, DATABASE_URL=f"sqlite:///{temp.as_posix()}/test.sqli
     from app.main import app
 from app.core import config
 from app.contracts.diagnosis_report import DiagnosisReport
-from app.diagnosis.curriculum.bank import BANK, GRAPH, TOPICS, RULES
+from legacy_bank import AUTHORED, BANK, GRAPH, TOPICS
 from app.diagnosis.validators.math import rational, polynomial
 
 P = "/api/v1/diagnosis"
+
+
+@pytest.fixture(autouse=True)
+def default_budget(monkeypatch):
+    monkeypatch.setattr(config, "MAX_QUESTIONS", 12)
 
 
 @pytest.fixture()
@@ -35,7 +40,24 @@ def client():
 def begin(c, topic):
     payload = dict(subject_id="mathematics", topic_id=topic, level="Beginner", difficulty="easy",
                    confidence=3, objective="Check my basics")
-    sid = c.post(P+"/sessions", json=payload).json()
+    # Reproduce an already-saved pre-AI session. New API requests cannot select this bank.
+    from datetime import UTC, datetime
+    from hashlib import sha256
+    from sqlalchemy import select
+    from app.core.database import engine
+    from app.diagnosis import models as m
+    from app.diagnosis.curriculum.generated import save
+
+    session_id = uuid4()
+    with engine.begin() as db:
+        if not db.scalar(select(m.catalog.c.id).where(m.catalog.c.id == topic)):
+            save(db, AUTHORED)
+        token = c.headers["Authorization"].split()[1]
+        owner = db.scalar(select(m.profiles.c.id).where(
+            m.profiles.c.guest_hash == sha256(token.encode()).hexdigest()))
+        db.execute(m.sessions.insert().values(id=session_id, created_at=datetime.now(UTC),
+                   owner_id=owner, topic_id=topic, payload=payload))
+    sid = {"session_id": str(session_id)}
     start = c.post(P+"/assessment/start", json=sid).json()
     assert start == c.post(P+"/assessment/start", json=sid).json()
     return start["assessment_id"]
@@ -162,8 +184,7 @@ def generated_plan():
     return Generation.model_validate(dict(assessment=dict(
         subject="Computer Science",
         target=course("Python recursion", ["Can a function call itself?", "Can recursion replace a loop?",
-                                         "Can a call return a string?", "Can recursion run out of stack?",
-                                         "Can recursion traverse a tree?"]),
+                                         "Can a call return a string?"]),
         prerequisites=[course("Base cases", ["Can a base case stop recursion?", "Can zero be a base case?"]),
                        course("Function calls", ["Can calls take arguments?", "Can a function return a value?"])]
     )))
@@ -215,7 +236,7 @@ def test_custom_diagnosis(client, monkeypatch):
     with engine.connect() as db:
         assert db.scalar(select(m.catalog.c.name).where(m.catalog.c.id==report["topic_id"]))=="Python recursion"
     assert set(BANK).isdisjoint(seen)
-    assert all(t["id"] in TOPICS for t in client.get(P+"/topics").json())
+    assert client.get(P+"/topics").json() == []
     client.headers["Authorization"]="Bearer "+client.post("/api/v1/auth/guest").json()["access_token"]
     assert client.get(path+"/next").status_code==404
     assert client.get(P+"/reports/"+report["diagnosis_id"]).status_code==404
@@ -251,7 +272,7 @@ def test_generated_bank_validation():
         elif error == "duplicate_prompt":
             questions[1]["prompt"] = questions[0]["prompt"]
         elif error == "missing_skill":
-            quiz["prerequisites"].pop()
+            quiz["prerequisites"].clear()
         else:
             quiz["target"]["principle"] = quiz["target"]["misconception"]
         with pytest.raises(ValidationError):
@@ -261,6 +282,7 @@ def test_generated_bank_validation():
 @pytest.mark.parametrize("vendor", ["openai", "openrouter", "custom"])
 def test_generation_sdk_flow(client, monkeypatch, vendor):
     import httpx
+    monkeypatch.setattr(config, "MAX_OUTPUT_TOKENS", 3500)
     monkeypatch.setenv("LLM_PROVIDER", vendor)
     monkeypatch.setenv("LLM_API_KEY", "test")
     monkeypatch.setenv("LLM_MODEL", "nvidia/nemotron-3.5-lightning:free" if vendor=="openrouter" else "model")
@@ -269,6 +291,7 @@ def test_generation_sdk_flow(client, monkeypatch, vendor):
     async def send(request, **kwargs):
         payload = json.loads(request.content)
         assert "Python recursion" in payload["messages"][1]["content"]
+        assert payload["max_completion_tokens" if vendor=="openai" else "max_tokens"] == 3500
         if vendor!="custom":
             assert payload["response_format"]["type"]=="json_schema"
         return httpx.Response(200, request=request, json={
@@ -432,7 +455,8 @@ def test_repeated_skips_stay_bounded(client, routed_model):
 
     def fill(instructions, payload, schema, **kwargs):
         assert schema is FollowUps
-        assert [s["skill"] for s in payload["skills"]] == ["Base cases", "Function calls", "Python recursion"]
+        assert [s["skill"] for s in payload["skills"]] == [
+            "Base cases", "Function calls", "Python recursion", "Base cases", "Function calls"]
         return FollowUps.model_validate({"questions": [
             dict(skill=item["skill"], prompt=f"Extra question {i}?", answer="Yes",
                  distractors=["No", "Depends"]) for i, item in enumerate(payload["skills"])]})
@@ -462,6 +486,106 @@ def test_legacy_evidence_keeps_saved_interpretation():
     from app.diagnosis.agents.workflow import summaries
     entries = [dict(concept=TOPICS[0], correct=True, value=None, label="unsure", weight=1)
                for _ in range(2)]
-    report, details = summaries(TOPICS[0], entries)
+    report, details = summaries(TOPICS[0], entries, AUTHORED)
     assert details[TOPICS[0]]["scored"] == 0
     assert report["knowledge_graph"]["nodes"][-1]["status"] == "unknown"
+
+
+def test_free_text_only(client):
+    assert [s["id"] for s in client.get(P+"/subjects").json()] == ["custom"]
+    assert client.get(P+"/topics?subject_id=mathematics").json() == []
+    payload = dict(subject_id="mathematics", topic_id=TOPICS[0], level="Beginner",
+                   difficulty="easy", confidence=3, objective="")
+    assert client.post(P+"/sessions", json=payload).status_code == 422
+
+
+@pytest.mark.parametrize("parents,confidence,expected", [(1, 4, 4), (1, 1, 5), (3, 4, 8), (3, 1, 9)])
+def test_variable_plan_and_formats(client, routed_model, monkeypatch, parents, confidence, expected):
+    from app.diagnosis.curriculum.generated import Generation
+    plan = generated_plan().model_dump()
+    skills = plan["assessment"]["prerequisites"]
+    if parents == 1:
+        skills.pop()
+    else:
+        skills.append(dict(skills[0], name="Stack frames", questions=[
+            dict(q, prompt="Frame check "+str(i)) for i,q in enumerate(skills[0]["questions"])]))
+    questions = plan["assessment"]["target"]["questions"]
+    questions[0] = dict(prompt="What fraction is half?", answer="1/2", distractors=[])
+    questions[1] = dict(prompt="Is this a function?", answer="Yes", distractors=["No"])
+    budget = 2 * parents + 3
+    monkeypatch.setattr(config, "MAX_QUESTIONS", budget)
+    monkeypatch.setattr(config, "GENERATION_TIMEOUT", 87)
+    assert client.get(P+"/subjects").json()[0]["max_questions"] == budget
+    with patch("app.core.provider.review", return_value=Generation.model_validate(plan)) as review:
+        sid = client.post(P+"/sessions", json=custom_request()).json()
+        assert review.call_args.kwargs["timeout"] == 87
+    monkeypatch.setattr(config, "MAX_QUESTIONS", 4)
+    start = client.post(P+"/assessment/start", json=sid).json()
+    assert start["budget"] == budget
+    path = P+"/assessment/"+start["assessment_id"]
+    formats = set()
+    for i in range(expected):
+        q = client.get(path+"/next").json()
+        assert "expected" not in q
+        formats.add(q["kind"])
+        data = dict(submission_id=str(uuid4()), revision=i, question_id=q["question_id"],
+                    confidence=confidence, reasoning=next(r for r in q["reasons"] if r.startswith("Check ")))
+        if q["kind"] == "number":
+            assert not q["options"]
+            assert client.post(path+"/answer", json=dict(**data, answer="1/0")).status_code == 422
+            answer = "0.5"
+        else:
+            assert len(q["options"]) == (2 if q["kind"] == "binary" else 3)
+            answer = "Yes"
+        response = client.post(path+"/answer", json=dict(**data, answer=answer))
+        assert response.json()["state"] == ("ready_for_report" if i+1 == expected else "in_progress")
+    assert formats == {"choice", "binary", "number"}
+    report = client.post(P+"/reports/generate", json={"assessment_id":start["assessment_id"]}).json()
+    assert report["total_questions"] == expected and report["initial_score"] == 100
+    assert len(report["strong_concepts"]) == parents + 1
+    assert len(report["knowledge_graph"]["edges"]) == parents
+    assert all(e["target"] == report["topic_id"] for e in report["knowledge_graph"]["edges"])
+
+
+def test_generation_bounds(monkeypatch):
+    from app.diagnosis.curriculum.generated import Generation, Item
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        Item(prompt="Invalid number", answer="2/0", distractors=[])
+    monkeypatch.setattr(config, "MAX_QUESTIONS", 12)
+    plan = generated_plan().model_dump()
+    monkeypatch.setattr(config, "MAX_QUESTIONS", 6)
+    with pytest.raises(ValidationError, match="budget"):
+        Generation.model_validate(plan)
+    for value in ("-1", "3", "invalid", "1000"):
+        monkeypatch.setenv("DIAGNOSIS_MAX_QUESTIONS", value)
+        with pytest.raises(RuntimeError):
+            config.bounded_int("DIAGNOSIS_MAX_QUESTIONS", 12, 4, 40)
+
+
+def test_saved_generation_before_variable_plans(client, routed_model, monkeypatch):
+    from sqlalchemy import select
+    from uuid import UUID
+    from app.core.database import engine
+    from app.diagnosis import models as m
+
+    with patch("app.core.provider.review", return_value=generated_plan()):
+        sid = client.post(P+"/sessions", json=custom_request()).json()
+    with engine.begin() as db:
+        match = m.sessions.c.id == UUID(sid["session_id"])
+        prefs = db.scalar(select(m.sessions.c.payload).where(match))
+        del prefs["goals"], prefs["budget"]
+        db.execute(m.sessions.update().where(match).values(payload=prefs))
+    monkeypatch.setattr(config, "MAX_QUESTIONS", 4)
+    started = client.post(P+"/assessment/start", json=sid).json()
+    assert started["budget"] == 12
+    path = P+"/assessment/"+started["assessment_id"]
+    for i in range(7):
+        q = client.get(path+"/next").json()
+        res = client.post(path+"/answer", json=dict(
+            submission_id=str(uuid4()), revision=i, question_id=q["question_id"],
+            confidence=5, answer="Yes", reasoning=next(r for r in q["reasons"] if r.startswith("Check "))))
+        assert res.json()["state"] == ("ready_for_report" if i==6 else "in_progress")
+    report = client.post(P+"/reports/generate", json={"assessment_id": started["assessment_id"]}).json()
+    assert report["initial_score"] == 100
+    assert client.get(P+"/reports/"+report["diagnosis_id"]).json() == report

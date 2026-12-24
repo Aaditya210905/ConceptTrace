@@ -8,7 +8,7 @@ import pytest
 
 from app.core import llm, provider
 from app.diagnosis.agents.workflow import workflow
-from app.diagnosis.curriculum.bank import BANK, RULES, UNIT
+from legacy_bank import AUTHORED, BANK, RULES, UNIT
 from app.diagnosis.schemas import Submission
 
 
@@ -78,7 +78,7 @@ def test_invalid_review_preserves_grade(content):
     submission = Submission(submission_id=uuid4(), revision=0, question_id="unit_fractions_v1_1",
                             answer="1/6", reasoning="Bigger pieces", confidence=4, consent=True)
     with patch.object(httpx.Client, "send", side_effect=lambda req, **kw: reply(req, content)) as call:
-        result = workflow.invoke(dict(topic=UNIT, attempt_id=str(uuid4()), submission=submission, history=[]))
+        result = workflow.invoke(dict(curriculum=AUTHORED, topic=UNIT, attempt_id=str(uuid4()), submission=submission, history=[]))
         call.assert_called_once()
     assert result["correct"] is True
     assert result["entry"]["value"] is None
@@ -90,5 +90,5 @@ def test_no_consent_or_authored_reason_stays_offline():
         for consent, reason in [(False, "Private text"), (True, RULES[UNIT][1])]:
             data = Submission(submission_id=uuid4(), revision=0, question_id=item["id"], answer="1/6",
                               reasoning=reason, confidence=4, consent=consent)
-            workflow.invoke(dict(topic=UNIT, attempt_id=str(uuid4()), submission=data, history=[]))
+            workflow.invoke(dict(curriculum=AUTHORED, topic=UNIT, attempt_id=str(uuid4()), submission=data, history=[]))
         sdk.assert_not_called()

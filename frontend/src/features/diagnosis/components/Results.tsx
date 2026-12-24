@@ -25,19 +25,19 @@ export function MapPanel({id}:{id:string}){
       className:n.status+(g.root_causes.includes(n.id)?" root":"")+(focus===n.id?" focus":""),
       sourcePosition:Position.Bottom,targetPosition:Position.Top,
       data:{label:<div title={g.details[n.id].description}><strong>{name(n.id)}</strong><br/>{n.mastery_score===null
-        ? `Need more evidence · ${g.details[n.id].scored}/2`
+        ? `Need more evidence · ${g.details[n.id].scored}/${g.min_evidence}`
         : `${n.status.replace("_"," ")} ${n.mastery_score}%`}</div>}}
   })
   return <section className="map">
     <h2>Concept map</h2><p>Select a skill to see the evidence. Arrows point to the skills it supports.</p>
     <div className="canvas"><ReactFlow nodes={nodes} edges={g.edges.map(e=>({...e,id:e.source+"-"+e.target,markerEnd:{type:MarkerType.ArrowClosed}}))}
-      fitView fitViewOptions={{padding:0.16}} nodesDraggable={false} nodesConnectable={false} onNodeClick={(_,n)=>pick(n.id)} minZoom={0.35}>
+      fitView fitViewOptions={{padding:0.16}} nodesDraggable={false} nodesConnectable={false} onNodeClick={(_,n)=>pick(n.id)} minZoom={0.06}>
       <Background/><Controls showInteractive={false}/></ReactFlow></div>
     <label>Inspect a concept<select value={focus} onChange={e=>pick(e.target.value)}>
       {g.nodes.map(n=><option key={n.id} value={n.id}>{name(n.id)}</option>)}</select></label>
     <aside><strong>{detail.description}</strong>
       <p>{detail.attempts} questions seen · {detail.scored} scored · {detail.correct} correct · {detail.skipped} skipped</p>
-      {detail.scored<2 && <p>We need two scored answers for this skill. Skipped questions don’t count toward mastery.</p>}
+      {detail.scored<g.min_evidence && <p>We need {g.min_evidence} scored answers for this skill. Skipped questions don’t count toward mastery.</p>}
       {detail.answer_only>0 && <p>Answers graded without a reviewed explanation · {detail.answer_only}. A correct answer on its own earns partial mastery credit.</p>}
       {parents(focus).length>0&&<p>Builds on {parents(focus).map(name).join(", ")}</p>}
       {finding&&<><p>{finding.evidence}</p><p>{finding.recommended_intervention}</p></>}
@@ -59,7 +59,7 @@ export function Results({id}:{id:string}){
     {r.strong_concepts.length>0&&<p><strong>Strengths</strong> · {r.strong_concepts.map(s=>s.concept_name).join(", ")}</p>}
     {r.weak_concepts.map(w=><section key={w.concept_id}><h3>{w.concept_name} · {w.confidence.toLowerCase()} confidence</h3><p>{w.explanation}</p>
       {r.misconceptions.filter(m=>m.concept_id===w.concept_id).map(m=><p key={m.concept_id}>{m.evidence} <strong>{m.recommended_intervention}</strong></p>)}</section>)}
-    {!r.weak_concepts.length&&<p>No confirmed gap. Each skill needs two scored answers for a mastery estimate.</p>}
+    {!r.weak_concepts.length&&<p>No confirmed gap. Select a skill to see the evidence behind its score.</p>}
     <MapPanel id={r.session_id}/>
     {r.recommended_focus.length>0&&<p>Practice first · {r.recommended_focus.map(skill).join(" → ")}</p>}
     <Link className="primary" prefetch={false} href={"/learn/roadmap?diagnosisId="+encodeURIComponent(r.diagnosis_id)}>Start Personalized Learning <ArrowRight size={16}/></Link>

@@ -2,7 +2,7 @@
 
 ## Any topic
 
-`GET /api/v1/diagnosis/subjects` includes a `custom` option. Its `ai_provider` field is the display name of the configured provider, or null when unavailable. The student form always uses free text and does not request `/topics`. The legacy maths API remains available for compatibility. Private generated topics never appear in public lists.
+`GET /api/v1/diagnosis/subjects` returns only `custom`. Its `ai_provider` field is the display name of the configured provider, or null when unavailable. The student form always uses free text and does not request `/topics`. The deprecated `/topics` returns an empty array. New sessions require a free-text topic. Saved sessions and reports remain readable. Private generated topics never appear in public lists.
 
 With the same bearer token used for the other diagnosis requests, submit this example to `POST /api/v1/diagnosis/sessions` after the learner opts in.
 
@@ -18,9 +18,9 @@ With the same bearer token used for the other diagnosis requests, submit this ex
 }
 ```
 
-The server asks the configured model for a target, two prerequisites and nine question candidates. It validates the structure, then saves the curriculum and session together. Continue with `/assessment/start` using the returned session ID. A malformed topic or refusal returns 422. Provider rate limits return 429, invalid or incomplete model output returns 502, configuration or availability issues return 503 and timeouts return 504. The server can retry generation once within a shared 150-second budget. A failed generation saves no partial assessment. Consent for reviewing subsequent free-text answers remains separate.
+The server asks the configured model for a target, one or more prerequisites and a variable set of questions. Clients read `max_questions`, `min_evidence`, `generation_timeout_seconds` and `followup_timeout_seconds` from the custom entry in `/subjects`. It validates the structure, then saves the curriculum and session together. Continue with `/assessment/start` using the returned session ID. A malformed topic or refusal returns 422. Provider rate limits return 429, invalid or incomplete model output returns 502, configuration or availability issues return 503 and timeouts return 504. The server can retry generation once within the configured generation timeout. A failed generation saves no partial assessment. Consent for reviewing subsequent free-text answers remains separate.
 
-Assessments aim for three graded answers on the target and two on every prerequisite, including indirect prerequisites. The hard limit is 12 presentations. After skips, the server uses unseen saved items first. A newly created custom session can request one batch of replacements from its original provider. The request includes skill names, rules, existing prompts and level. Student answers and explanations are excluded. If replacements fail, grading and report generation still work.
+Each skill has a planned question count. Consistently correct, confident answers with sound explanations can finish a skill early. The session freezes the configured presentation limit in `budget`. Use `state` to detect completion. For new questions, `kind` is `binary` or `choice` with answer strings in `options`, or `number` with empty options and an exact numeric answer entered as text. After skips, the server uses unseen saved items first. A newly created custom session can request one batch of replacements from its original provider. The request includes skill names, rules, existing prompts and level. Student answers and explanations are excluded. If replacements fail, grading and report generation still work.
 
 Graph details include `attempts`, `scored`, `correct`, `skipped` and `answer_only` per skill. The last count includes graded answers used for mastery without a reviewed explanation. Skips earn no score. A skill needs two scored observations. Stored reports remain unchanged.
 
@@ -44,6 +44,6 @@ Concept IDs are catalog strings. Session, assessment, attempt and report IDs are
 
 ## Producer calls
 
-See [interactive API docs](http://127.0.0.1:8000/docs) for bodies. Under `/api/v1/diagnosis`, list subjects and topics, post session preferences, then post the session ID to `/assessment/start`. Use the returned assessment UUID in `/assessment/{id}/status`, `/assessment/{id}/next` and `/assessment/{id}/answer`. Refresh is safe. A retry needs the original submission UUID and unchanged payload. On 409 reload status. On 422 correct input. At `ready_for_report` post the assessment ID to `/reports/generate`. Repeat calls return the same snapshot. The private `/graph/{session_id}` endpoint adds per-concept counts and descriptions.
+See [interactive API docs](http://127.0.0.1:8000/docs) for bodies. Under `/api/v1/diagnosis`, read `/subjects` for availability and limits, post session preferences, then post the session ID to `/assessment/start`. Use the returned assessment UUID in `/assessment/{id}/status`, `/assessment/{id}/next` and `/assessment/{id}/answer`. Refresh is safe. A retry needs the original submission UUID and unchanged payload. On 409 reload status. On 422 correct input. At `ready_for_report` post the assessment ID to `/reports/generate`. Repeat calls return the same snapshot. The private `/graph/{session_id}` endpoint adds per-concept counts and descriptions.
 
 The backend entry point currently registers only diagnosis and guest access. Register the learning router once supplied. Coordinate Alembic changes from the current head. Verify both users stay isolated on the integrated deployment.

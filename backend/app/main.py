@@ -7,7 +7,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core import config, auth
 from .core.database import engine
-from .diagnosis.curriculum.seed import seed
 from .diagnosis.router import router
 
 
@@ -15,7 +14,6 @@ from .diagnosis.router import router
 async def lifespan(app):
     if config.LOCAL:
         command.upgrade(Config(str(config.ROOT / "backend/alembic.ini")), "head")
-        seed()
     yield
     engine.dispose()
 

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from ..core import config
 from ..core.auth import actor
 from ..core.database import engine
 from ..core.provider import provider_name
@@ -13,7 +14,7 @@ from ..contracts.diagnosis_report import DiagnosisReport
 from . import models as m, schemas, service
 from .agents.workflow import summaries
 from .curriculum import generated
-from .curriculum.bank import BANK, CATALOG, TOPICS, public_question
+from .curriculum.bank import public_question
 from .repository import owned, history, get_owned_report
 
 router = APIRouter(prefix="/api/v1/diagnosis", tags=["diagnosis"])
@@ -22,29 +23,30 @@ User = Annotated[UUID, Depends(actor)]
 
 @router.get("/subjects")
 def subjects():
-    return [{"id": "mathematics", "name": "Mathematics"},
-            {"id": "custom", "name": "Any topic", "ai_provider": provider_name()}]
+    return [{"id": "custom", "name": "Any topic", "ai_provider": provider_name(),
+             "max_questions": config.MAX_QUESTIONS,
+             "min_evidence": config.MIN_EVIDENCE,
+             "generation_timeout_seconds": config.GENERATION_TIMEOUT,
+             "followup_timeout_seconds": config.FOLLOWUP_TIMEOUT}]
 
 
-@router.get("/topics")
-def topics(subject_id: str = "mathematics"):
-    return [CATALOG[t] for t in TOPICS] if subject_id == "mathematics" else []
+@router.get("/topics", deprecated=True)
+def topics():
+    # Older clients expect an array. Generated topics are private.
+    return []
 
 
 @router.post("/sessions", status_code=201)
-def session(data: schemas.Preferences | schemas.CustomPreferences, user: User):
+def session(data: schemas.CustomPreferences, user: User):
     sid = uuid4()
-    prefs = data.model_dump()
-    curriculum = None
-    if isinstance(data, schemas.CustomPreferences):
-        # No database connection is held while the provider generates the assessment.
-        topic_id, curriculum = generated.generate(data, sid)
-        prefs.update(topic_id=topic_id, topic_name=curriculum.catalog[topic_id]["name"],
-                     concept_ids=list(curriculum.catalog), generation_provider=provider_name())
+    # Generate outside the database transaction. Freeze the plan across restarts.
+    topic_id, curriculum = generated.generate(data, sid)
+    prefs = dict(data.model_dump(), topic_id=topic_id, topic_name=curriculum.catalog[topic_id]["name"],
+                 concept_ids=list(curriculum.catalog), generation_provider=provider_name(),
+                 goals=curriculum.goals, budget=curriculum.budget)
     now = datetime.now(UTC)
     with engine.begin() as db:
-        if curriculum is not None:
-            generated.save(db, curriculum)
+        generated.save(db, curriculum)
         if not db.scalar(select(m.profiles.c.id).where(m.profiles.c.id == user)):
             try:
                 with db.begin_nested():
@@ -68,8 +70,11 @@ def start(data: schemas.Start, user: User):
             # The generated bank already reflects the requested difficulty.
             first = f'{prefs["topic_id"]}_q0'
         else:
-            keys = [key for key,q in BANK.items() if q["concept"] == prefs["topic_id"]]
-            first = keys[["easy", "medium", "hard"].index(prefs["difficulty"])]
+            saved = generated.load(db, prefs)
+            keys = [key for key, q in saved.questions.items() if q["concept"] == prefs["topic_id"]]
+            if not keys:
+                raise HTTPException(503, "The saved assessment is incomplete.")
+            first = keys[0]
         try:
             with db.begin_nested():
                 db.execute(m.assessments.insert().values(id=uuid4(), created_at=datetime.now(UTC),
@@ -105,7 +110,7 @@ def graph(session_id: UUID, user: User):
     with engine.connect() as db:
         row = owned(db, user, session_id=session_id)
         result, details = summaries(row.topic_id, history(db, row.id), generated.load(db, row.payload))
-        return {**result["knowledge_graph"], "details": details, "root_causes": result["root_causes"],
+        return {**result["knowledge_graph"], "details": details, "min_evidence": config.MIN_EVIDENCE, "root_causes": result["root_causes"],
                 "topic_id": row.topic_id, "diagnosis_id": row.diagnosis_id,
                 "misconceptions": result["misconceptions"]}
 
