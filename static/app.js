@@ -94,7 +94,7 @@ function render(s) {
     if (s.ai) {
       const label = add(form,'label')
       Object.assign(add(label,'input'),{type:'checkbox',name:'consent'})
-      label.append(' Send this explanation to Google Gemini for optional feedback.')
+      label.append(' Send this explanation to ' + s.ai_provider + ' for optional feedback.')
     }
   } else {
     if (s.stage === 'retry') add(form,'p',s.hint,'note')

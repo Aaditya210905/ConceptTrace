@@ -79,8 +79,10 @@ function Answer({q,id,advance}:{q:Question;id:string;advance:(state:string)=>voi
     </fieldset>
     <label>Or explain in your own words<textarea placeholder="Describe your method…" value={q.reasons.includes(reason)?"":reason}
       onChange={e=>explain(e.target.value)} maxLength={700}/></label>
-    {reason && !q.reasons.includes(reason) && <label className="consent"><input type="checkbox" checked={consent} onChange={e=>allow(e.target.checked)}/>
-      Allow Gemini to review this explanation if available. Omit personal details. Otherwise only your answer is graded.</label>}
+    {reason && !q.reasons.includes(reason) && (q.ai_provider
+      ? <label className="consent"><input type="checkbox" checked={consent} onChange={e=>allow(e.target.checked)}/>
+        Allow {q.ai_provider} to review this explanation. Omit personal details. Without consent, only your answer is graded.</label>
+      : <p>AI review is off. Choose a listed reason above to include your reasoning in the assessment.</p>)}
     <Confidence value={confidence} update={set}/>
     <Issue error={submit.error}/>
     <div className="between"><button type="button" className="plain" disabled={submit.isPending} onClick={()=>submit.mutate(true)}>Skip question</button>

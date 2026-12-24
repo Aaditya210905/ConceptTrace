@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 temp = Path(tempfile.mkdtemp(prefix="concepttrace-test-"))
 atexit.register(shutil.rmtree, temp, ignore_errors=True)
 with patch.dict(os.environ, DATABASE_URL=f"sqlite:///{temp.as_posix()}/test.sqlite3",
-                SUPABASE_URL="", GEMINI_API_KEY="", APP_ENV="test", RENDER=""):
+                SUPABASE_URL="", LLM_API_KEY="", APP_ENV="test", RENDER=""):
     from app.main import app
 from app.core import config
 from app.contracts.diagnosis_report import DiagnosisReport
@@ -121,16 +121,16 @@ def test_sample():
 
 
 def test_failed_provider_and_invalid_math(client, monkeypatch):
-    from app.core import llm
-    from langchain_google_genai import ChatGoogleGenerativeAI
-    monkeypatch.setenv("GEMINI_API_KEY", "test")
-    monkeypatch.setenv("GEMINI_MODEL", "test")
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
     aid = begin(client, TOPICS[1])
     path = P+f"/assessment/{aid}"
     q = client.get(path+"/next").json()
     data = dict(submission_id=str(uuid4()), revision=0, question_id=q["question_id"],
                 reasoning="I checked by substitution.", consent=True, confidence=4)
-    with patch.object(ChatGoogleGenerativeAI, "with_structured_output", side_effect=TimeoutError) as call:
+    assert q["ai_provider"] == "OpenAI"
+    with patch("app.core.provider.OpenAI", side_effect=TimeoutError) as call:
         assert client.post(path+"/answer", json=dict(**data, answer="1/0")).status_code == 422
         call.assert_not_called()
         assert client.post(path+"/answer", json=dict(**data, answer="4")).status_code == 200

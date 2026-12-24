@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from coach import classify
+from backend.app.core.provider import provider_name
 from curriculum import PREREQUISITES, TOPICS, diagnose, grade
 
 ROOT = Path(__file__).resolve().parent
@@ -73,7 +74,8 @@ def view(key, version, results):
     if version >= 3:
         out["hint"] = topic["hint"]
     if version == 1:
-        out["ai"] = bool(os.getenv("GEMINI_API_KEY") and os.getenv("GEMINI_MODEL"))
+        out["ai_provider"] = provider_name()
+        out["ai"] = bool(out["ai_provider"])
     return out
 
 @app.post("/api/start/{key}", status_code=201)

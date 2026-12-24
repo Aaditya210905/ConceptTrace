@@ -1,5 +1,7 @@
 # ConceptTrace AI | Aaditya’s diagnosis build guide
 
+For a walkthrough of the current code, read [How Aaditya’s diagnosis module works](diagnosis-explained.md). It explains the design decisions, follows one assessment through the system and identifies what still needs integration.
+
 ## Run the implementation
 
 Open two Anaconda Prompt terminals at the repository root. The original root app remains the earlier fraction prototype. The new API uses the `backend` directory. If port 8000 is already serving the prototype, stop that process first.
@@ -27,7 +29,24 @@ Visit [ConceptTrace](http://127.0.0.1:3000/) and [FastAPI docs](http://127.0.0.1
 
 The preview copies only the diagnosis features and routes into its ignored `.run/` shell. Edit `frontend/src` and rerun the build after changes. For development use `npm run dev` and restart that command to copy changes. The preview has its own dependencies and leaves the shared Next.js config untouched.
 
-Local startup migrates and seeds `data/diagnosis.sqlite3`. Guest tokens last up to seven days in the same tab. Use synthetic data. With no Gemini key and model, select an authored reason for concept scoring. Free text requires consent and an available provider. Without either, exact answer grading continues and the explanation stays unreviewed.
+Local startup migrates and seeds `data/diagnosis.sqlite3`. Guest tokens last up to seven days in the same tab. Use synthetic data. With no configured model or key, select an authored reason for concept scoring. Free text requires consent and an available provider. Without either, exact answer grading continues and the explanation stays unreviewed.
+
+### Optional AI review
+
+Both apps use the [same OpenAI SDK adapter](../backend/app/core/provider.py). Edit the root `.env` and restart the Python server after changing settings. The checked-in [template](../.env.example) contains no key.
+
+```dotenv
+LLM_PROVIDER=openai
+LLM_MODEL=gpt-4.1-mini
+LLM_API_KEY=
+LLM_BASE_URL=
+```
+
+- For `openai`, use an [OpenAI API key](https://platform.openai.com/api-keys) and a model supporting [structured Chat Completions](https://developers.openai.com/api/docs/guides/structured-outputs). The example uses [GPT-4.1 mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini).
+- For [Groq](https://console.groq.com/docs/openai) or [OpenRouter](https://openrouter.ai/docs/quickstart), set the provider to `groq` or `openrouter`. Change the model ID and API key together to match the chosen service. These presets ignore `LLM_BASE_URL`.
+- For another OpenAI-compatible service, select `custom` and set `LLM_BASE_URL` to its API root, such as `https://your-host.example/v1`. The SDK appends `/chat/completions`. Only loopback hosts can use HTTP. Compatible models must return valid JSON following the requested schema.
+
+Leave `LLM_API_KEY` empty to disable remote review. Keep it server-side. The browser shows the configured provider name for consent. To check the setup, enter a synthetic explanation, opt in and submit it. Invalid credentials or an unusable response leave the explanation unreviewed. Answer grading continues locally.
 
 **Verification** from the root in a third Anaconda Prompt
 
@@ -211,7 +230,7 @@ mkdir backend\app\core backend\app\contracts backend\app\diagnosis backend\tests
 mkdir backend\app\diagnosis\agents backend\app\diagnosis\graph backend\app\diagnosis\curriculum backend\app\diagnosis\validators backend\app\diagnosis\prompts
 venv\python.exe -m pip install -r requirements.txt
 venv\python.exe -m pip install sqlalchemy "psycopg[binary]" alembic pydantic-settings networkx sympy pytest jsonschema
-venv\python.exe -m pip install langgraph langchain langchain-google-genai
+venv\python.exe -m pip install langgraph openai
 venv\python.exe -m pip check
 cd backend
 ..\venv\python.exe -m alembic init migrations
@@ -224,7 +243,7 @@ Add package markers (`__init__.py`) for app and its Python packages. Record the 
 
 1. Create an isolated development Postgres database and a separate shared integration environment. Configure [Supabase connections](https://supabase.com/docs/guides/database/connecting-to-postgres) using the project’s Connect panel. For SQLAlchemy with psycopg use the `postgresql+psycopg://` scheme and TLS. Use the session pooler if direct IPv6 access is unavailable. Keep the database password out of migrations and Git.
 2. Keep the existing root `.env` private. Add missing names to `.env.example` with placeholders. Load settings in `app/core/config.py` using an explicit path to the root file for local development. Allow unrelated shared keys. Read deployed values from the host environment.
-3. Set `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `FRONTEND_URL=http://localhost:3000`, `GEMINI_API_KEY` and `GEMINI_MODEL`. Keep the Gemini key optional for offline diagnosis. Optional settings include `GROQ_API_KEY`, `LANGSMITH_API_KEY` and `LANGSMITH_PROJECT=concepttrace-diagnosis`. Disable tracing of student inputs and outputs. Share only the public Supabase URL, publishable key and API base URL with the browser configuration owner.
+3. Set `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `FRONTEND_URL=http://localhost:3000`, `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY`. Leave the key blank for offline diagnosis. Optional settings include `LANGSMITH_API_KEY` and `LANGSMITH_PROJECT=concepttrace-diagnosis`. Disable tracing of student inputs and outputs. Share only the public Supabase URL, publishable key and API base URL with the browser configuration owner.
 4. Enable [Supabase anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous). Agree that the shared auth client restores an existing session before creating one. Your guest button uses that client. Configure abuse protection before public use. A guest who clears browser storage may lose access. Explain that in onboarding.
 5. In `core/auth.py`, require a bearer access token on private routes. One simple [Supabase verification option](https://supabase.com/docs/guides/auth/jwts) is to call `GET {SUPABASE_URL}/auth/v1/user` with the bearer token and project publishable key in the `apikey` header. Use a timeout and take the user ID only from a successful verified response. Reject invalid credentials with 401. If verification is unavailable, return 503 and preserve the session for retry.
 6. In `core/database.py`, provide a SQLAlchemy session per request. Query by resource ID **and** verified owner ID, joining through `learning_sessions` where needed. Return 404 for missing or foreign private resources. Keep tables private to the backend or restrict database API access with appropriate row policies. Avoid logging tokens, answers and private reports.
@@ -355,7 +374,7 @@ Define a typed state with session and assessment IDs, topic, current question, r
 | Node | Implementation and output |
 |---|---|
 | Answer Validator | Run the local grader. Only this node sets mathematical correctness. |
-| Reasoning Analyzer | Check authored explanation choices first. For opted-in free text, ask Gemini through the shared LangChain client for a bounded label and supporting text. |
+| Reasoning Analyzer | Check authored explanation choices first. For opted-in free text, use the shared OpenAI SDK client for a bounded label and supporting text. |
 | Misconception Classifier | Validate against the current item’s allowed codes. A hypothesis can trigger a probe. Require repeated support before reporting it as a finding. |
 | Prerequisite Analyzer | Update evidence, inspect the relevant graph and choose an unseen probe or a stop decision. Return control to the browser if another answer is needed. |
 | Diagnosis Generator | On the stop branch assemble findings from saved evidence. Generate a deterministic report candidate for the report service to validate and persist. |
@@ -392,7 +411,7 @@ Keep the initial accuracy and per-concept estimate separate. Proposed scoring ru
 
 ### Worked run for the report in section 3
 
-Use equal wholes for all fraction questions. Supply explicit reasoning choices so this case is reproducible without Gemini. This is a test script for one response pattern. A different set of answers should change the questions.
+Use equal wholes for all fraction questions. Supply explicit reasoning choices so this case is reproducible without an AI key. This is a test script for one response pattern. A different set of answers should change the questions.
 
 | Item | Learner response | What the engine records |
 |---|---|---|
@@ -506,4 +525,4 @@ Use “N/A” where a method has no corresponding output. Report numerators and 
 - **70–85 seconds** — Show the report, click **Start Personalized Learning** and hand the demo to Gireesh. This leaves time in the team’s three-minute target.
 - **Write-up** — Describe the learner and problem, inspiration, decision to test prerequisites, exact grading, AI role, graph, privacy, results, one failure and next steps. Credit the existing prototype and each person’s work. Disclose AI assistance accurately. Include only live links and measured results.
 
-**Done for Aaditya** means a guest can complete diagnosis without Gemini, the graph explains the earliest supported gap, the immutable report validates and the same guest can open the agreed roadmap URL from the deployed app.
+**Done for Aaditya** means a guest can complete diagnosis without an AI key, the graph explains the earliest supported gap, the immutable report validates and the same guest can open the agreed roadmap URL from the deployed app.

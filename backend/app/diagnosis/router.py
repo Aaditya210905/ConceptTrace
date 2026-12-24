@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..core.auth import actor
 from ..core.database import engine
+from ..core.provider import provider_name
 from ..contracts.diagnosis_report import DiagnosisReport
 from . import models as m, schemas, service
 from .agents.workflow import summaries
@@ -74,7 +75,7 @@ def question(aid: UUID, user: User):
         row = owned(db, user, assessment_id=aid)
         if not row.current:
             return service.status(row)
-        return public_question(BANK[row.current], row.revision)
+        return {**public_question(BANK[row.current], row.revision), "ai_provider": provider_name()}
 
 
 @router.post("/assessment/{aid}/answer")

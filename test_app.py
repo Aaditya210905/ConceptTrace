@@ -3,7 +3,6 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-import httpx
 from fastapi.testclient import TestClient
 import main
 from curriculum import TOPICS, grade
@@ -53,15 +52,19 @@ class Practice(unittest.TestCase):
         self.assertEqual(self.client.get("/api/session",headers=self.headers).json()["stage"],"teach")
         self.assertEqual(self.client.get("/api/session",headers={"X-Session":"unknown"}).status_code,404)
 
-    @patch.dict(os.environ, GEMINI_API_KEY="test", GEMINI_MODEL="gemini-test")
-    @patch("coach.httpx.post")
-    def test_ai(self, post):
+    @patch.dict(os.environ, LLM_PROVIDER="openai", LLM_API_KEY="test", LLM_MODEL="test-model")
+    @patch("backend.app.core.provider.OpenAI")
+    def test_ai(self, sdk):
+        from coach import Verdict
         args = TOPICS["unit"], "More parts make smaller slices."
         self.assertEqual(main.classify(*args,False),"unreviewed")
-        post.assert_not_called()
-        post.return_value.json.return_value={"candidates":[{"content":{"parts":[{"text":"MATCH"}]}}]}
+        sdk.assert_not_called()
+        parse = sdk.return_value.__enter__.return_value.chat.completions.parse
+        message = parse.return_value.choices[0].message
+        message.refusal = None
+        message.parsed = Verdict(label="MATCH")
         self.assertEqual(main.classify(*args,True),"consistent")
-        post.side_effect=httpx.ReadTimeout("offline")
+        parse.side_effect=TimeoutError("offline")
         self.assertEqual(main.classify(*args,True),"unreviewed")
 
     def test_prerequisites(self):
