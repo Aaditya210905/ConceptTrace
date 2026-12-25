@@ -1,4 +1,4 @@
-"""Server-only model configuration and structured chat for both entry points."""
+"""Server-only model configuration and structured chat for diagnosis and learning."""
 import asyncio
 import json
 import logging

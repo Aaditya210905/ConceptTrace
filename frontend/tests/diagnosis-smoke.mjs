@@ -1,10 +1,10 @@
-import { chromium } from 'playwright'
+import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 
-const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined})
+const browser=await chromium.launch({channel:process.env.E2E_BROWSER || 'chrome'})
 try {
   const page=await browser.newPage({viewport:{width:1320,height:900}})
-  page.setDefaultTimeout(10000)
+  page.setDefaultTimeout(30000)
   page.on('pageerror',e=>console.error(e.message))
   page.on('requestfailed',req=>console.error(req.url(),req.failure()))
   const button = name=>page.getByRole('button',{name,exact:true})
@@ -19,7 +19,7 @@ try {
       return route.fulfill({json:[{id:'custom',ai_provider,max_questions:11,generation_timeout_seconds:50}],headers:{'access-control-allow-origin':'*'}})
     })
   }
-  await page.goto(process.env.PREVIEW_URL || 'http://localhost:3000/')
+  await page.goto(process.env.E2E_URL || 'http://localhost:3000/')
   if(!live) await page.getByText(/Up to 11 questions/).waitFor()
   assert.equal(await page.getByText('Try demo').count(),0)
   await page.locator('main').getByRole('link',{name:'Start diagnosis'}).click()

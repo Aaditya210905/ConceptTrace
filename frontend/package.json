@@ -7,6 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint src",
+    "test:diagnosis": "node tests/diagnosis-smoke.mjs",
     "test:e2e": "playwright test --config playwright.integrated.ts",
     "test:demo": "playwright test learning.spec.ts"
   },
@@ -30,8 +31,7 @@
     "recharts": "^3.1.0",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
-    "tailwind-merge": "^3.3.0",
-    "zustand": "^5.0.5"
+    "tailwind-merge": "^3.3.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.54.0",

@@ -33,8 +33,8 @@ Aaditya produces a saved [DiagnosisReport](../backend/app/contracts/diagnosis_re
 - The **Start Personalized Learning** link goes to `/learn/roadmap?diagnosisId=<uuid>`. Gireesh owns this destination and the learning start operation. The body for that operation is `{"diagnosis_id":"<uuid>"}`.
 - Inside the same FastAPI app use `app.diagnosis.repository.get_owned_report(diagnosis_id, actor_id)`. Supply UUIDs. Obtain `actor_id` from `Depends(app.core.auth.actor)`. Never accept it from the browser. The function returns a validated snapshot or raises HTTP 404.
 - HTTP clients use `GET /api/v1/diagnosis/reports/{diagnosis_id}` with the current bearer token. Keep the report immutable. No tokens or raw responses belong in the URL.
-- Use the same signed-in guest for both pages. The isolated preview uses a tab-local opaque token from `POST /api/v1/auth/guest` in SQLite mode only. With Supabase, sign in anonymously using the shared client and pass its current access token. Configure the client base URL ending in `/api/v1`.
-- The merge point in the diagnosis UI is [services/diagnosis.ts](../frontend/src/features/diagnosis/services/diagnosis.ts). Replace its preview authentication adapter with the shared authenticated Axios client when available. The root page can re-export the default [Landing](../frontend/src/features/diagnosis/components/Landing.tsx) component. Avoid duplicating navigation if the shared layout includes it.
+- Use the same signed-in guest for both pages. The frontend uses a tab-local opaque token from `POST /api/v1/auth/guest` in SQLite mode only. With Supabase, sign in anonymously using the shared client and pass its current access token. Configure the client base URL ending in `/api/v1`.
+- [Diagnosis requests](../frontend/src/features/diagnosis/services/diagnosis.ts) and learning requests use the [shared Axios client](../frontend/src/lib/api-client.ts). The browser obtains public authentication settings from `GET /api/v1/auth/config`.
 
 ## Meaning of fields
 
