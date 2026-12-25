@@ -1,4 +1,12 @@
-# ConceptTrace | Build a fraction diagnostic from scratch
+# ConceptTrace AI
+
+- [Aaditya’s diagnosis guide](docs/diagnosis.md) covers topic entry, adaptive assessments, the concept map and the saved diagnosis report.
+- [Gireesh’s learning guide](docs/learning.md) covers the learning roadmap, tutor, teach-back, reassessment and standalone demo.
+- [The handoff contract](contracts/api-contract.md) describes how both modules share a diagnosis ID and verify ownership.
+
+The guides describe separate development servers. The instructions below cover the original standalone fraction prototype.
+
+## ConceptTrace | Build a fraction diagnostic from scratch
 
 **Assumptions.** Use Windows PowerShell, Python 3.12, Git and a modern browser. This is a single-instance hackathon demo with anonymous, temporary practice sessions. The scope is three fraction skills, nine authored comparisons and two adaptive prerequisite checks. Use synthetic examples for a public demo. No API key, Docker, Node or cloud database is required. The optional AI call is for English teach-back feedback only.
 

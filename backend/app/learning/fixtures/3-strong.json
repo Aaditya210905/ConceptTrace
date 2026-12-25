@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "diagnosis_id": "163fa223-41a4-4e07-8111-000000000003",
+  "session_id": "163fa223-41a4-4e07-8111-000000000103",
+  "subject": "Mathematics",
+  "topic_id": "fraction_comparison",
+  "topic_name": "Fraction comparison",
+  "level": "Intermediate",
+  "initial_score": 100,
+  "total_questions": 5,
+  "correct_answers": 5,
+  "weak_concepts": [],
+  "strong_concepts": [
+    "equivalent_fractions",
+    "fraction_comparison"
+  ],
+  "misconceptions": [],
+  "root_causes": [],
+  "prerequisite_order": [
+    "equivalent_fractions",
+    "fraction_comparison"
+  ],
+  "recommended_focus": [
+    "fraction_comparison"
+  ],
+  "knowledge_graph": {
+    "nodes": [
+      {
+        "id": "equivalent_fractions"
+      },
+      {
+        "id": "fraction_comparison"
+      }
+    ],
+    "edges": [
+      {
+        "source": "equivalent_fractions",
+        "target": "fraction_comparison"
+      }
+    ]
+  },
+  "created_at": "2026-01-01T00:00:00Z"
+}
