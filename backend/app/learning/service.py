@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from . import assessment
-from .curriculum import NOTES
+from .curriculum import NOTES, note_for
 from .models import Assessment, Event, Lesson, Plan, Result, Teachback
 from .repository import event, lessons, one, records
 from .schemas import DiagnosisReport
@@ -22,16 +22,20 @@ def start_plan(session, owner, diagnosis_id, reader):
         raise HTTPException(404, "Diagnosis report not found")
     weak = [item.concept_id for item in report.weak_concepts]
     priority = [m.concept_id for m in report.misconceptions] + report.recommended_focus
-    available = [k for k in [*weak, *priority, report.topic_id] if k in NOTES]
+    library = report.materials or NOTES
+    available = [k for k in [*weak, *priority, report.topic_id] if k in library]
     if not available:
         raise HTTPException(422, "No learning materials are available for this topic yet.")
-    focus = next((k for k in priority if k in NOTES), available[0])
+    focus = next((k for k in priority if k in library), available[0])
     targets = set(weak or [report.topic_id]) | {focus}
+    if report.materials:
+        targets.add(report.topic_id)
+        targets.update(n["id"] for n in report.knowledge_graph["nodes"] if n["status"] == "unknown")
     if report.total_questions == 0:
         targets.update(report.prerequisite_order)
     order = list(
         dict.fromkeys(
-            k for k in [*report.prerequisite_order, *available] if k in targets and k in NOTES
+            k for k in [*report.prerequisite_order, *available] if k in targets and k in library
         )
     )
     plan = Plan(
@@ -39,6 +43,7 @@ def start_plan(session, owner, diagnosis_id, reader):
         diagnosis_id=diagnosis_id,
         report=report.model_dump(mode="json"),
         focus=focus,
+        materials=report.materials,
     )
     session.add(plan)
     session.flush()
@@ -51,7 +56,7 @@ def start_plan(session, owner, diagnosis_id, reader):
 
 def teach_state(session, plan):
     record = one(session, Teachback, plan)
-    prompt, challenge, *_ = prompt_for(plan.focus)
+    prompt, challenge, *_ = prompt_for(plan.focus, note_for(plan, plan.focus))
     return {
         "prompt": prompt,
         "challenge": challenge if record and record.explanation else None,
@@ -65,7 +70,7 @@ def view(session, plan):
     unlocked = True
     roadmap = []
     for item in items:
-        note = NOTES[item.concept]
+        note = note_for(plan, item.concept)
         roadmap.append(
             {
                 "id": item.id,
@@ -93,7 +98,7 @@ def view(session, plan):
     )
     baseline = report["initial_score"] if report["total_questions"] else None
     missed = list(
-        dict.fromkeys(NOTES[q.problem["concept"]].name for q in answered if not q.correct)
+        dict.fromkeys(note_for(plan, q.problem["concept"]).name for q in answered if not q.correct)
     )
     review = []
     if result:
@@ -105,15 +110,16 @@ def view(session, plan):
                 {
                     "prompt": problem["prompt"],
                     "concept": problem["concept"],
-                    "name": NOTES[problem["concept"]].name,
+                    "name": note_for(plan, problem["concept"]).name,
                     "answer": problem["options"][q.choice],
                     "correct_answer": problem["options"][problem["key"]],
                     "correct": q.correct,
                     "corrected": bool(retry and retry.correct),
-                    "explanation": NOTES[problem["concept"]].rule,
+                    "explanation": note_for(plan, problem["concept"]).rule,
                 }
             )
     return {
+        "practice": bool(plan.materials),
         "review": review,
         "id": plan.id,
         "report": report,
@@ -130,7 +136,7 @@ def view(session, plan):
             "final": result.score,
             "assisted": result.assisted_score,
             "recommendation": result.recommendation,
-            "improvement": result.score - baseline if baseline is not None else None,
+            "improvement": result.score - baseline if baseline is not None and not plan.materials else None,
         }
         if result
         else None,

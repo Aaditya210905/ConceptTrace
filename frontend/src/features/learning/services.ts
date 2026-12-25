@@ -18,8 +18,7 @@ export async function bootstrap() {
   if (!demo)
     return {
       reports: [] as Report[],
-      provider: process.env.NEXT_PUBLIC_LEARNING_PROVIDER || "configured model",
-      voice: true,
+      ...(await get<{provider: string; voice: boolean}>("capabilities")),
     };
   return get<{ reports: Report[]; provider: string; voice: boolean }>(
     "demo/reports",

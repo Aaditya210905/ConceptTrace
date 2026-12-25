@@ -1,5 +1,5 @@
 import { api } from "./api-client";
-export const demo = process.env.NEXT_PUBLIC_LEARNING_DEMO !== "false";
+export const demo = process.env.NEXT_PUBLIC_LEARNING_DEMO === "true";
 let pending: Promise<void> | undefined;
 export async function ensureGuest() {
   if (!demo || localStorage.getItem("ct.token")) return;

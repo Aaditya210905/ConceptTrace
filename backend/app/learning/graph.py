@@ -5,11 +5,12 @@ from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
 from . import llm
-from .curriculum import NOTES
+from .curriculum import Note, note_for
 from .rag import retrieve
 
 
 class State(TypedDict, total=False):
+    note: Note
     concept: str
     objective: str
     message: str
@@ -24,7 +25,7 @@ class State(TypedDict, total=False):
 
 
 def planner(state):
-    return {"objective": NOTES[state["concept"]].goal}
+    return {"objective": state["note"].goal}
 
 
 def strategy(state):
@@ -49,11 +50,16 @@ def strategy(state):
 
 
 def retriever(state):
+    note = state["note"]
+    if note.simulation == "concept":
+        return {"documents": [{"source": "Your diagnosis", "text": text} for text in
+                              (note.name, note.goal, note.rule, note.example, note.hint,
+                               "Common misconception: " + note.trap)]}
     return {"documents": retrieve(state["concept"], state["message"], state["mode"])}
 
 
 def tutor(state):
-    note = NOTES[state["concept"]]
+    note = state["note"]
     mode = state["mode"]
     fallback = {
         "simple": note.rule,
@@ -63,16 +69,16 @@ def tutor(state):
         "hint": note.hint,
         "visual": "Try the interactive model. " + note.hint,
         "steps": "1. " + note.rule + "\n2. " + note.example + "\n3. " + note.question,
-        "check": note.trap + "\n\n" + note.question,
+        "check": "Is this claim true? " + note.trap + "\n\n" + note.question,
     }
     if state["use_ai"]:
         answer = llm.generate(
-            "You are a patient mathematics tutor. Answer only about the current concept, using only the retrieved notes. "
+            "You are a patient tutor. Answer only about the current concept, using only the retrieved notes. "
             "Respond to the latest student message using the chosen teaching mode. Keep it under 100 words. "
             "For a hint do not reveal the answer. For check, test the possible misconception with a counterexample. "
             "For question, ask one transfer question. For visual, guide use of the interactive model. "
             "Do not invent citations or claim the student has mastered a topic. Use $...$ for math.",
-            state,
+            {k: v for k, v in state.items() if k != 'note'},
             llm.TutorResponse,
         )
         if answer:
@@ -121,6 +127,7 @@ def respond(plan, lesson, chat, history):
     with tracing_context(enabled=False):
         result = workflow.invoke(
             {
+                "note": note_for(plan, lesson.concept),
                 "concept": lesson.concept,
                 "message": chat.message,
                 "mode": chat.mode,
@@ -131,6 +138,7 @@ def respond(plan, lesson, chat, history):
         )
     reply = {key: result[key] for key in ("mode", "reply", "provider", "next_action")}
     reply["sources"] = list(
-        dict.fromkeys(f"{d['source']} · p. {d['page']}" for d in result["documents"])
+        dict.fromkeys(f"{d['source']} · p. {d['page']}" if "page" in d else d["source"]
+                      for d in result["documents"])
     )
     return reply

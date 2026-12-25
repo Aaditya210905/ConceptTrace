@@ -1,13 +1,25 @@
 import axios from "axios";
+import { baseURL, authorize, guestKey } from "./session";
+
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1",
+  baseURL,
   timeout: 60000,
 });
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
+  if (process.env.NEXT_PUBLIC_LEARNING_DEMO !== "true" || !config.url?.startsWith("/learning/")) {
+    if (config.url !== "/diagnosis/subjects") config.headers.Authorization = await authorize();
+    return config;
+  }
   const token = localStorage.getItem("ct.token");
   if (token) config.headers.Authorization = "Bearer " + token;
   return config;
 });
+api.interceptors.response.use(undefined, (error) => {
+  if (error.response?.status === 401 && !error.config?.url?.startsWith("/learning/demo/"))
+    sessionStorage.removeItem(guestKey);
+  return Promise.reject(error);
+});
+
 export function describe(error: unknown) {
   if (axios.isAxiosError(error)) {
     const detail = error.response?.data?.detail;

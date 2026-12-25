@@ -1,5 +1,7 @@
 # ConceptTrace AI | Aaditya’s diagnosis build guide
 
+Use the [integrated startup guide](../README.md#run-the-integrated-app-on-windows) for the complete app. The isolated preview and original planning notes below are for diagnosis development.
+
 ## Diagnose a topic from any subject
 
 Open **Start diagnosis** and type the topic or question in your own words. Set the level, difficulty and optional goal. Selecting **Create assessment with AI** sends these details to the configured AI provider for questions and follow-ups. Leave out personal information. The server uses the root `.env` provider configuration. The generated answer key can contain errors. Check important conclusions against a trusted source.

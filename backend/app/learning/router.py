@@ -7,9 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import assessment, graph, service, teachback
-from .curriculum import NOTES
-from .models import Message, Result, Teachback
+from . import assessment, graph, llm, service, teachback
+from .curriculum import NOTES, note_for
+from .models import Lesson, Message, Plan, Result, Teachback
 from .reports import ReportReader, report_reader
 from .repository import accessible, current_user, db, event, lessons, one, owned
 from .schemas import Answer, Chat, Explanation, PlanRequest, Start
@@ -17,6 +17,11 @@ from .schemas import Answer, Chat, Explanation, PlanRequest, Start
 router = APIRouter(prefix="/api/v1/learning", tags=["learning"])
 DB = Annotated[Session, Depends(db)]
 Owner = Annotated[UUID, Depends(current_user)]
+
+
+@router.get("/capabilities")
+def capabilities(owner: Owner):
+    return {"provider": llm.provider(), "voice": bool(os.getenv("ASSEMBLYAI_API_KEY"))}
 
 
 @router.post("/start")
@@ -41,7 +46,7 @@ def roadmap(plan_id: UUID, session: DB, owner: Owner):
 @router.get("/lesson/{lesson_id}")
 def get_lesson(lesson_id: UUID, session: DB, owner: Owner):
     plan, lesson = accessible(session, owner, lesson_id)
-    note = NOTES[lesson.concept]
+    note = note_for(plan, lesson.concept)
     messages = session.scalars(
         select(Message).where(Message.lesson_id == lesson.id).order_by(Message.created_at)
     )
@@ -60,7 +65,7 @@ def complete(lesson_id: UUID, session: DB, owner: Owner):
     plan, lesson = accessible(session, owner, lesson_id)
     if not lesson.done:
         lesson.done = True
-        event(session, plan, "Reviewed " + NOTES[lesson.concept].name)
+        event(session, plan, "Reviewed " + note_for(plan, lesson.concept).name)
         session.commit()
     return service.view(session, plan)
 
@@ -88,9 +93,17 @@ def chat(body: Chat, session: DB, owner: Owner):
 
 
 @router.get("/simulation/{concept_id}")
-def simulation(concept_id: str, owner: Owner):
+def simulation(concept_id: str, owner: Owner, session: DB):
     if concept_id not in NOTES:
-        raise HTTPException(404, "Unknown concept")
+        lesson_id = session.scalar(select(Lesson.id).join(Plan).where(
+            Plan.owner == owner, Lesson.concept == concept_id
+        ))
+        if not lesson_id:
+            raise HTTPException(404, "Unknown concept")
+        plan, lesson = accessible(session, owner, lesson_id)
+        note = note_for(plan, lesson.concept)
+        return {"template": "concept", "rule": note.rule, "trap": note.trap,
+                "example": note.example, "hint": note.hint}
     note = NOTES[concept_id]
     return {"template": note.simulation, "values": note.values, "hint": note.hint}
 
@@ -145,7 +158,7 @@ def evaluate(body: Explanation, session: DB, owner: Owner):
     else:
         record.challenge = body.text
         record.evaluation = teachback.evaluate(
-            plan.focus, record.explanation, body.text, body.use_ai
+            plan.focus, record.explanation, body.text, body.use_ai, note_for(plan, plan.focus)
         )
         event(session, plan, "Teach-back completed")
     session.commit()

@@ -17,15 +17,9 @@ import type { Context, Report } from "./types";
 import { Illustration } from "./art";
 
 function focus(r: Report) {
-  if (!r.total_questions)
-    return "Let’s establish your starting point and explore how a line changes.";
-  if (!r.weak_concepts.length)
-    return "You’re ready to put your skills to work on a new challenge.";
-  if (r.topic_id === "linear_equations")
-    return "Use a balance to understand why every operation needs to happen on both sides.";
-  if (r.weak_concepts.length === 1)
-    return "Explore why a smaller denominator can mean a larger share.";
-  return "Learn how the size of each part helps you compare fractions with confidence.";
+  if (!r.total_questions) return "Start with the foundations and work toward " + r.topic_name + ".";
+  if (!r.weak_concepts.length) return "Apply what you know about " + r.topic_name + " to a new example.";
+  return "Start by reviewing " + r.weak_concepts.map(w => w.concept_name).join(", ") + ".";
 }
 export function Roadmap({ plan, href }: Context) {
   const { report: r, lessons, completed } = plan;

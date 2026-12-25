@@ -9,7 +9,7 @@ load_dotenv(ROOT / ".env")
 
 
 def database_url():
-    url = os.getenv("LEARNING_DATABASE_URL") or os.getenv("DATABASE_URL")
+    url = os.getenv("LEARNING_DATABASE_URL")
     if url:
         return url.replace("postgres://", "postgresql+psycopg://", 1).replace(
             "postgresql://", "postgresql+psycopg://", 1

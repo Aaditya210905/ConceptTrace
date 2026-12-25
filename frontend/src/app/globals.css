@@ -1,5 +1,7 @@
 @import "tailwindcss";
-:root {
+/* Keep learning styles out of the diagnosis shell, including on client navigation. */
+@scope (body) to (.ct) {
+:scope {
   --ink: #191c34;
   --muted: #686e86;
   --violet: #5544da;
@@ -1043,4 +1045,5 @@ textarea,
     animation: none !important;
     transition: none !important;
   }
+}
 }

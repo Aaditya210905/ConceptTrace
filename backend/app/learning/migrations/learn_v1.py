@@ -15,6 +15,7 @@ def upgrade():
         sa.Column("owner", sa.Uuid(), nullable=False),
         sa.Column("diagnosis_id", sa.Uuid(), nullable=False),
         sa.Column("report", sa.JSON(), nullable=False),
+        sa.Column("materials", sa.JSON(), nullable=False),
         sa.Column("focus", sa.String(), nullable=False),
         sa.Column("version", sa.Integer(), nullable=False),
         sa.Column("id", sa.Uuid(), nullable=False),

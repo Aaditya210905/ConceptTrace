@@ -27,6 +27,8 @@ class Misconception(BaseModel):
 class DiagnosisReport(BaseModel):
     """Read-only view of v1. Replace with the shared type when it lands."""
 
+    # Internal curriculum snapshot, never serialized with the public report.
+    materials: dict = Field(default_factory=dict, exclude=True)
     schema_version: Literal["1.0"]
     diagnosis_id: UUID
     session_id: UUID

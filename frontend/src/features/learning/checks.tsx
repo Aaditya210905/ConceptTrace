@@ -228,7 +228,8 @@ export function Reassessment(ctx: Context) {
           </>
         ) : (
           <>
-            <h2>Try five fresh questions</h2>
+            <h2>{plan.practice ? "Review five practice questions" : "Try five fresh questions"}</h2>
+            {plan.practice && <p>These checks revisit ideas and questions from your diagnosis.</p>}
             <p className="muted">
               Work independently first. Then revisit missed questions once with
               a hint. Your report will keep the two results separate.

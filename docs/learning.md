@@ -2,7 +2,9 @@
 
 Gireesh owns the learning experience from the diagnosis handoff to the improvement report. The standalone development app starts with a guest and five simulated reports. The original fraction prototype still runs separately from the repository root.
 
-## Run on Windows
+For the full project use the [integrated startup guide](../README.md#run-the-integrated-app-on-windows).
+
+## Run the standalone demo on Windows
 
 Use Python 3.12, uv and Node 22.13 or newer. Run the following commands at the repository root. On an existing installation, skip the environment creation and dependency installation commands.
 
@@ -16,6 +18,7 @@ In another terminal, start the frontend.
 
 ```powershell
 Set-Location frontend
+$env:NEXT_PUBLIC_LEARNING_DEMO = "true"
 npm.cmd ci
 npm.cmd run dev
 ```
@@ -74,25 +77,7 @@ The health response includes the selected index suffix, `_minilm` or `_lexical`.
 
 Navigate to `/learn/roadmap?diagnosisId={diagnosis_id}`. The only field accepted by `POST /api/v1/learning/start` is `diagnosis_id`. The API obtains the report server-side. The read model and five JSON examples are under `backend/app/learning/schemas.py` and `fixtures/`. The demo scopes report IDs to the authenticated guest. Starting an existing plan resumes its saved snapshot.
 
-For the shared FastAPI app, register only the learning router using the helper below. The shared host supplies the three dependencies. The synchronous report reader must look up the immutable diagnosis, check that the authenticated user owns its session, and return a v1 object or raise 404. The session dependency supplies a synchronous SQLAlchemy session and the user dependency returns a verified UUID.
-
-```python
-from app.learning.integration import install_learning, index_resources
-
-install_learning(
-    app,
-    user_dependency=verified_user_id,
-    session_dependency=get_db,
-    read_report=read_owned_diagnosis,  # (owner_uuid, diagnosis_uuid)
-)
-# During application startup, after applying migrations
-with SessionLocal() as session:
-    index_resources(session)
-```
-
-The Alembic revision `backend/app/learning/migrations/learn_v1.py` creates the eight learning tables. Align its parent with the shared migration history before applying it. The standalone demo creates its own tables and an additional guest identity table. Keep its database separate. The demo accepts LEARNING_DATABASE_URL first and DATABASE_URL second, including PostgreSQL URLs via psycopg. The original MVP uses DB_PATH separately.
-
-For the integrated Next.js app, set NEXT_PUBLIC_LEARNING_DEMO=false, NEXT_PUBLIC_API_URL to the backend base ending in `/api/v1`, and NEXT_PUBLIC_LEARNING_PROVIDER to the backend provider. The shared client currently reads a bearer token from `ct.token`. Connect this to the agreed auth client if the shared session uses a different mechanism. The demo selector disappears in integrated mode. Root and `/learn` currently redirect into the roadmap. Aaditya can supply the landing page at root.
+The shared FastAPI host installs the router with the verified owner and shared session. The owned report reader in `backend/app/handoff.py` loads the saved curriculum. The shared migration `learn_v1` adds eight tables. Only the standalone demo uses `LEARNING_DATABASE_URL` and its separate guest identity table. The integrated browser reads authentication settings and learning capabilities directly from the API.
 
 ### Verification and deployment
 
@@ -105,6 +90,6 @@ npm.cmd run build
 npm.cmd run start
 ```
 
-With both services running, execute `npm.cmd run test:e2e` from another terminal in `frontend`. Tests use installed Chrome and can use Edge by setting E2E_BROWSER=msedge. The PDF test skips if PyMuPDF is absent. Cloud adapter tests use doubles.
+With both services running, execute `npm.cmd run test:demo` from another terminal in `frontend`. Tests use installed Chrome and can use Edge by setting E2E_BROWSER=msedge. The PDF test skips if PyMuPDF is absent. Cloud adapter tests use doubles.
 
 For Vercel use `frontend` as the project root, install with `npm ci`, build with `npm run build` and set the public variables at build time. Configure the matching frontend origin on the API. A remote frontend requires a reachable HTTPS backend. Keep the standalone guest demo on localhost. Before exposing model or voice endpoints publicly, use the shared authenticated host, add usage limits and define a retention policy for stored text.

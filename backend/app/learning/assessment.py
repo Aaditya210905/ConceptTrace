@@ -3,7 +3,7 @@
 import random
 from fractions import Fraction
 
-from .curriculum import NOTES
+from .curriculum import NOTES, note_for
 from .models import Assessment, Result
 from .repository import event, records
 
@@ -37,7 +37,31 @@ def compare(concept, left, right, prompt):
     )
 
 
+def practice(plan, position):
+    # Review the focus and target first. Each generated course has at least
+    # two skills with two distinct questions and one rule check per skill.
+    ids = list(dict.fromkeys([plan.focus, plan.report["topic_id"],
+                              *plan.report["prerequisite_order"]]))
+    bank = []
+    for cid in ids:
+        note = note_for(plan, cid)
+        items = plan.materials[cid]["items"]
+        checks = [question(cid, f"Which statement best explains {note.name}?",
+                           note.rule, [note.trap], note.hint)]
+        for item in items[1:] + items[:1]:
+            right = item["expected"]
+            wrong = [o for o in item["options"] if o != right]
+            if not wrong:
+                value = Fraction(right)
+                wrong = [value + 1, value - 1]
+            checks.append(question(cid, item["prompt"], right, wrong, note.hint))
+        bank.append(checks)
+    return [q for group in zip(*bank) for q in group][position]
+
+
 def problems(plan, previous):
+    if plan.materials:
+        return practice(plan, len(previous))
     family = NOTES[plan.focus].simulation
     # An early error brings the reasoning probe forward. Every first attempt
     # still covers the same five objectives so scores stay comparable.
@@ -206,21 +230,21 @@ def advance(session, plan):
         else:
             right = TOTAL - len(missed)
             restored = sum(r.correct for r in retries)
-            remaining = [NOTES[r.problem["concept"]].name for r in retries if not r.correct]
+            remaining = [note_for(plan, r.problem["concept"]).name for r in retries if not r.correct]
             if len(remaining) > 1:
                 action = (
                     "Return to the foundations in "
-                    + NOTES[plan.focus].name
+                    + note_for(plan, plan.focus).name
                     + ". Try explaining each step with the simulator."
                 )
             elif remaining:
                 action = "Revisit " + remaining[0] + " with a worked example."
             elif right >= 4:
-                action = "Try a new challenge. Teach a friend using different numbers."
+                action = "Try a new challenge. Teach a friend using a new example."
             else:
                 action = (
                     "Practice without hints next, starting with "
-                    + NOTES[missed[0].problem["concept"]].name
+                    + note_for(plan, missed[0].problem["concept"]).name
                     + "."
                 )
             session.add(

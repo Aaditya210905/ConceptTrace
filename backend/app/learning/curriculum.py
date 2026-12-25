@@ -144,3 +144,9 @@ NOTES = {
     ),
 }
 NOTES["rate_of_change"] = NOTES["slope"]
+
+
+def note_for(plan, concept):
+    if plan.materials:
+        return Note(**plan.materials[concept]["note"])
+    return NOTES[concept]

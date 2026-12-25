@@ -340,6 +340,21 @@ function Slope({ initial }: { initial: number[] }) {
 }
 function Model({ data }: { data: Simulation }) {
   const [reset, refresh] = useState(0);
+  if (data.template === "concept") {
+    return (
+      <div className="stack">
+        <h3>Spot the misconception</h3>
+        <p>How would you correct this claim?</p>
+        <blockquote className="bubble">{data.trap}</blockquote>
+        {reset >= 1 && <p><b>Hint</b> {data.hint}</p>}
+        {reset >= 2 && <p><b>Key idea</b> {data.rule}</p>}
+        {reset >= 3 && <p><b>Example</b> {data.example}</p>}
+        <Button variant="outline" onClick={() => refresh((reset + 1) % 4)}>
+          {["Show hint", "Check my reasoning", "Show example", "Try again"][reset]}
+        </Button>
+      </div>
+    );
+  }
   const Component = { fractions: Fractions, algebra: Balance, slope: Slope }[
     data.template
   ];
@@ -379,14 +394,14 @@ export function SimulationPanel({ concept }: { concept: string }) {
     <Skeleton />
   );
 }
-export function Simulations({ lesson, go }: Context) {
-  const tabs = [
+export function Simulations({ plan, lesson, go }: Context) {
+  const tabs = plan.practice ? plan.lessons.filter(l => !l.locked).map(l => [l.concept, l.name]) : [
     ["unit_fractions", "Fractions"],
     ["linear_equations", "Algebra"],
     ["slope", "Slope"],
   ];
   const [selected, select] = useState(lesson.concept);
-  const tab = ["slope", "graphs", "rate_of_change"].includes(selected)
+  const tab = plan.practice ? tabs.findIndex(([id]) => id === selected) : ["slope", "graphs", "rate_of_change"].includes(selected)
     ? 2
     : ["inverse_operations", "linear_equations"].includes(selected)
       ? 1
@@ -408,8 +423,8 @@ export function Simulations({ lesson, go }: Context) {
       <Card>
         <SimulationPanel concept={selected} />
       </Card>
-      <Button variant="outline" onClick={() => go("tutor", lesson)}>
-        Back to {lesson.name}
+      <Button variant="outline" onClick={() => go("tutor", plan.lessons.find(l => l.concept === selected) ?? lesson)}>
+        Back to {plan.lessons.find(l => l.concept === selected)?.name ?? lesson.name}
       </Button>
     </div>
   );

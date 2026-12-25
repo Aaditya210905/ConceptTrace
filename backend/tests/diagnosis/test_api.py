@@ -589,3 +589,69 @@ def test_saved_generation_before_variable_plans(client, routed_model, monkeypatc
     report = client.post(P+"/reports/generate", json={"assessment_id": started["assessment_id"]}).json()
     assert report["initial_score"] == 100
     assert client.get(P+"/reports/"+report["diagnosis_id"]).json() == report
+
+
+def test_generated_learning_journey(client, monkeypatch):
+    from app.core.database import engine
+
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_MODEL", "test")
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("LEARNING_LLM", "off")
+    api = "/api/v1/learning/"
+    assert client.get("/api/v1/auth/config").json() == {}
+    assert client.get(api+"demo/reports").status_code == 404
+    assert client.get(api+"capabilities").json()["provider"] == "off"
+    with patch("app.core.provider.review", return_value=generated_plan()):
+        sid = client.post(P+"/sessions", json=custom_request()).json()
+    aid = client.post(P+"/assessment/start", json=sid).json()["assessment_id"]
+    path = P+"/assessment/"+aid
+    for i in range(7):
+        q = client.get(path+"/next").json()
+        res = client.post(path+"/answer", json=dict(
+            submission_id=str(uuid4()), revision=i, question_id=q["question_id"],
+            confidence=5, answer="No" if i < 3 else "Yes",
+            reasoning=next(r for r in q["reasons"] if r.startswith("Ignore" if i < 3 else "Check"))))
+        assert res.status_code == 200
+    report = client.post(P+"/reports/generate", json={"assessment_id": aid}).json()
+    request = {"diagnosis_id": report["diagnosis_id"]}
+    plan = client.post(api+"start", json=request).json()
+    assert plan["report"] == report and "materials" not in plan
+    assert plan["practice"] and plan["lessons"][0]["name"] == "Base cases"
+    assert plan["lessons"][-1]["name"] == "Python recursion"
+    body = {"plan_id": plan["id"]}
+    assert client.get(api+"lesson/"+plan["lessons"][-1]["id"]).status_code == 409
+    for lesson in plan["lessons"]:
+        url = api+"lesson/"+lesson["id"]
+        assert client.get(url).json()["rule"] == "Check "+lesson["name"]
+        assert client.get(api+"simulation/"+lesson["concept"]).json()["template"] == "concept"
+        chat = client.post(api+"tutor/chat", json={
+            "lesson_id": lesson["id"], "message": "Show me an example", "use_ai": False,
+        }).json()
+        assert chat["provider"] == "notes" and lesson["name"] in chat["reply"]
+        assert client.post(url+"/complete").status_code == 200
+
+    assert "Base cases" in client.post(api+"teachback/start", json=body).json()["prompt"]
+    for stage in ["explain", "challenge"]:
+        res = client.post(api+"teachback/evaluate", json={
+            **body, "stage": stage, "text": "Check base cases, for example when n is zero."
+        })
+        assert res.status_code == 200
+    plan = client.post(api+"assessment/start", json=body).json()
+    prompts = set()
+    for _ in range(5):
+        q = plan["question"]
+        assert "key" not in q and "expected" not in q and q["prompt"] not in prompts
+        prompts.add(q["prompt"])
+        index = next(i for i, option in enumerate(q["options"])
+                     if option == "Yes" or option.startswith("Check "))
+        plan = client.post(api+"assessment/answer", json={
+            **body, "question_id": q["id"], "choice": index
+        }).json()
+    assert plan["result"]["final"] == 100 and plan["result"]["improvement"] is None
+    engine.dispose()
+    assert client.post(api+"start", json=request).json() == plan
+    client.headers["Authorization"] = "Bearer "+client.post("/api/v1/auth/guest").json()["access_token"]
+    assert client.post(api+"start", json=request).status_code == 404
+    assert client.get(api+"progress/"+plan["id"]).status_code == 404
+    assert client.get(api+"simulation/"+lesson["concept"]).status_code == 404

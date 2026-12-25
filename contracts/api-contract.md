@@ -46,4 +46,8 @@ Concept IDs are catalog strings. Session, assessment, attempt and report IDs are
 
 See [interactive API docs](http://127.0.0.1:8000/docs) for bodies. Under `/api/v1/diagnosis`, read `/subjects` for availability and limits, post session preferences, then post the session ID to `/assessment/start`. Use the returned assessment UUID in `/assessment/{id}/status`, `/assessment/{id}/next` and `/assessment/{id}/answer`. Refresh is safe. A retry needs the original submission UUID and unchanged payload. On 409 reload status. On 422 correct input. At `ready_for_report` post the assessment ID to `/reports/generate`. Repeat calls return the same snapshot. The private `/graph/{session_id}` endpoint adds per-concept counts and descriptions.
 
-The backend entry point currently registers only diagnosis and guest access. Register the learning router once supplied. Coordinate Alembic changes from the current head. Verify both users stay isolated on the integrated deployment.
+## Learning consumer
+
+The shared FastAPI host registers both routers. The browser reads public settings from `GET /api/v1/auth/config` and authenticates once through Supabase or the local guest endpoint. The same bearer token authorizes both modules. `GET /api/v1/learning/capabilities` reports available AI feedback and voice input.
+
+`POST /api/v1/learning/start` accepts only the diagnosis ID. The server verifies ownership, snapshots private materials, and returns the same plan when resumed. Another learner receives 404. The public report excludes the curriculum and answer keys. Generated lessons use an interactive misconception check. Practice revisits saved items and has no improvement delta. The host migration `learn_v1` follows `c409ee1255e2`.

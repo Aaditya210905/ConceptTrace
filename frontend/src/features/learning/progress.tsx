@@ -34,7 +34,7 @@ export function ProgressReport({ plan, go }: Context) {
   return (
     <div className="stack">
       <div className="row wrap between">
-        <h1>{r ? "Improvement report" : "My progress"}</h1>
+        <h1>{r && !plan.practice ? "Improvement report" : "My progress"}</h1>
         <Badge>{report.topic_name}</Badge>
       </div>
       <div className="metrics">
@@ -42,8 +42,8 @@ export function ProgressReport({ plan, go }: Context) {
           ["Initial score", hasBase ? report.initial_score + "%" : "Unscored"],
           ["Independent score", r ? r.final + "%" : "In progress"],
           [
-            "Change",
-            change == null ? "—" : (change > 0 ? "+" : "") + change + " pp",
+            plan.practice ? "Lessons" : "Change",
+            plan.practice ? plan.completed + "/" + lessons.length : change == null ? "—" : (change > 0 ? "+" : "") + change + " pp",
           ],
           ["With retries", r ? r.assisted + "%" : "—"],
         ].map(([name, v]) => (
@@ -95,7 +95,8 @@ export function ProgressReport({ plan, go }: Context) {
                   " initial answers correct. "
                 : "No initial evidence. "}
               {plan.correct}/{plan.answered} independent answers correct.{" "}
-              {r &&
+              {plan.practice && "Practice reuses diagnosis material. Scores are shown separately."}
+              {r && !plan.practice &&
                 hasBase &&
                 "Change is measured in percentage points (pp), before retries."}
             </p>

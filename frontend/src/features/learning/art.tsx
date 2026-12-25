@@ -187,7 +187,7 @@ export function Illustration({ topic }: { topic: string }) {
             fontSize="39"
             fontWeight="600"
           >
-            2x + 4 = 10
+            {topic === "linear_equations" ? "2x + 4 = 10" : "● → ● → ★"}
           </text>
         </g>
       )}

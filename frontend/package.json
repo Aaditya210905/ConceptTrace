@@ -7,7 +7,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint src",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test --config playwright.integrated.ts",
+    "test:demo": "playwright test learning.spec.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

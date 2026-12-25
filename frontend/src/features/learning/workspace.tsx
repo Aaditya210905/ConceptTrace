@@ -109,7 +109,7 @@ function Logo() {
             [18, 19],
           ].map(([x, y]) => (
             <circle
-              key={x}
+              key={x + "," + y}
               cx={x}
               cy={y}
               r="2.5"
@@ -153,6 +153,7 @@ export function Workspace({ screen }: { screen: Screen }) {
             : "Open your diagnosis report to start learning."}
         </ErrorMessage>
         <Button onClick={() => location.reload()}>Try again</Button>
+        {!demo && <Link href="/diagnose">Start a new diagnosis</Link>}
         {demo && (
           <Button
             variant="outline"
@@ -255,7 +256,7 @@ export function Workspace({ screen }: { screen: Screen }) {
                 ],
                 [
                   Sparkles,
-                  "Your progress is saved for this guest in this browser. Demo reports have separate histories.",
+                  "Your progress is saved with this diagnosis. Reopen the same report in this session to continue.",
                 ],
               ].map(([Icon, text], i) => {
                 const Symbol = Icon as typeof BookOpen;
@@ -297,7 +298,9 @@ export function Workspace({ screen }: { screen: Screen }) {
             <ChevronRight className="crumb" size={15} />
             <b>{title}</b>
           </div>
-          <Reports reports={boot.data.reports} id={id} />
+          {demo ? <Reports reports={boot.data.reports} id={id} /> : (
+            <Link href={"/diagnose/report?diagnosisId=" + encodeURIComponent(id)}>Diagnosis report</Link>
+          )}
         </header>
         <motion.main
           key={id + screen + lesson.id}

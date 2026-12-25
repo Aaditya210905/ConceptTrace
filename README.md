@@ -4,7 +4,63 @@
 - [Gireesh’s learning guide](docs/learning.md) covers the learning roadmap, tutor, teach-back, reassessment and standalone demo.
 - [The handoff contract](contracts/api-contract.md) describes how both modules share a diagnosis ID and verify ownership.
 
-The guides describe separate development servers. The instructions below cover the original standalone fraction prototype.
+## Run the integrated app on Windows
+
+Use Python 3.12 in the project Conda environment and Node 22.13 or newer. Run both terminals from the repository root. The shared frontend is in `frontend`. FastAPI serves both modules from `backend/app/main.py`. The root `main.py`, diagnosis preview and standalone learning demo are separate development tools.
+
+### First setup
+
+Keep existing settings in the root `.env`. For a new checkout, copy `.env.example` to `.env` and configure `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY`. An AI provider is required for new assessments. Leave `LEARNING_LLM` blank to reuse it for optional AI feedback or set it to `off` for lesson notes only.
+
+For Supabase set `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` and enable anonymous sign-ins. Use a public `sb_publishable_` key. Encode special characters in the database password component, including `%23` for a literal hash. Leave all three variables empty to use local SQLite. The backend supplies public authentication settings to the browser. No frontend secrets or second database are required.
+
+```powershell
+conda activate venv/
+python -m pip install -r backend/requirements.txt
+Set-Location backend
+python -m alembic upgrade head
+Set-Location ../frontend
+npm.cmd ci
+```
+
+### Start the API in terminal 1
+
+```powershell
+conda activate venv/
+Set-Location backend
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+### Start Next.js in terminal 2
+
+```powershell
+conda activate venv/
+Set-Location frontend
+npm.cmd run dev
+```
+
+Visit [ConceptTrace](http://localhost:3000) and [FastAPI docs](http://127.0.0.1:8000/docs). Keep the same browser and hostname throughout the session. If you change ports, update `FRONTEND_URL` in the root `.env` and `NEXT_PUBLIC_API_URL` in `frontend/.env.local` with an API URL ending in `/api/v1`. Restart both services. Leave `NEXT_PUBLIC_LEARNING_DEMO` unset or false.
+
+Start a diagnosis, complete it and select **Start Personalized Learning**. The server verifies ownership and builds the roadmap from the saved curriculum. Complete the unlocked lessons, explain the focus concept, correct a misconception and answer the five practice questions. Generated topics use a reveal activity and reuse diagnosis material for practice. The progress page separates these scores because repeated questions can inflate improvement. Reopen the same report to resume.
+
+### Test the integrated app
+
+Stop the Next.js dev server before running the build or browser test. Run from the repository root with Chrome installed. For Edge, set `$env:E2E_BROWSER = "msedge"` before the browser test.
+
+```powershell
+conda activate venv/
+python -m pytest -q test_app.py backend/tests
+Set-Location frontend
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run test:e2e
+```
+
+Playwright starts isolated servers on ports 3056 and 8056. It uses a fixed model response and temporary SQLite, so it does not require a live provider or Supabase account. To check a real integration, follow the browser steps above with your configured services. Creating a real assessment uses provider quota.
+
+---
+
+The following section documents the original standalone fraction prototype.
 
 ## ConceptTrace | Build a fraction diagnostic from scratch
 

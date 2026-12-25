@@ -1,7 +1,7 @@
-// Isolated Next shell for testing before the shared frontend lands.
+// Optional isolated Next shell for diagnosis-only development.
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
 mkdirSync('.run/src/app', {recursive:true})
-for (const folder of ['app/diagnose', 'features/diagnosis']) {
+for (const folder of ['app/diagnose', 'features/diagnosis', 'lib/session.ts', 'lib/api-client.ts']) {
   cpSync('../src/' + folder, '.run/src/' + folder, {recursive:true})
 }
 writeFileSync('.run/src/app/layout.tsx', `

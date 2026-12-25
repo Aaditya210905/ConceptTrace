@@ -54,6 +54,7 @@ export type Question = {
   hint: string | null;
 };
 export type Plan = {
+  practice: boolean;
   id: string;
   report: Report;
   lessons: Lesson[];
@@ -102,7 +103,7 @@ export type LessonContent = {
   hint: string;
   messages: ChatReply[];
 };
-export type Simulation = {
+export type Simulation = { template: "concept"; rule: string; trap: string; hint: string; example: string } | {
   template: "fractions" | "algebra" | "slope";
   values: number[];
   hint: string;

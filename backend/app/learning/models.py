@@ -29,6 +29,7 @@ class Plan(Record, Base):
     owner: Mapped[UUID] = mapped_column(index=True)
     diagnosis_id: Mapped[UUID]
     report: Mapped[dict] = mapped_column(JSON)
+    materials: Mapped[dict] = mapped_column(JSON, default=dict)
     focus: Mapped[str]
     version: Mapped[int] = mapped_column(default=1)
     __mapper_args__ = {"version_id_col": version}

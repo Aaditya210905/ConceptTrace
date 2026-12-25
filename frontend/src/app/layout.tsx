@@ -4,7 +4,7 @@ import "katex/dist/katex.min.css";
 import "./globals.css";
 import { Providers } from "@/components/layout/providers";
 export const metadata: Metadata = {
-  title: "ConceptTrace AI · Learning workspace",
+  title: "ConceptTrace AI",
   description: "Discover the root of every learning gap.",
 };
 export default function Root({ children }: { children: React.ReactNode }) {
