@@ -56,7 +56,7 @@
 .ct .workspace label,.ct legend{font-weight:600;font-size:15px;display:block}
 .ct fieldset,.ct .workspace label,.ct .workspace .primary,.ct .plain{margin:22px 0 0}
 .ct .fields{grid-template-columns:1fr 1fr;gap:20px;margin:0}
-.ct .workspace input:not([type=checkbox]),.ct .workspace select,.ct .workspace textarea{display:block;width:100%;margin-top:8px;border:1px solid #d8dae8;border-radius:10px;padding:11px;background:white;font-weight:400}
+.ct .workspace input,.ct .workspace select,.ct .workspace textarea{display:block;width:100%;margin-top:8px;border:1px solid #d8dae8;border-radius:10px;padding:11px;background:white;font-weight:400}
 .ct .workspace input[type=range]{padding:0;accent-color:var(--primary);margin:12px 0 4px}
 .ct fieldset{border:0;padding:0;min-width:0}
 .ct .choices,.ct .reasons{display:flex;gap:10px;margin-top:10px}
@@ -103,8 +103,6 @@
 
 .ct .workspace .setupFields label:first-child{margin-top:0}
 .ct .workspace .setupFields .fields label{margin-top:22px}
-.ct .workspace .consent{display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:400;color:#575c73}
-.ct .consent input{accent-color:var(--primary);flex-shrink:0;margin:4px 0}
 .ct .workspace .written{flex-direction:column}
 .ct .workspace .written button{padding:14px 16px;text-align:left;font-size:16px}
 .ct .workspace{overflow-wrap:anywhere}

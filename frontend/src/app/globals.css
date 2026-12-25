@@ -685,18 +685,8 @@ main {
   padding: 19px;
   gap: 14px;
 }
-.chat h3 svg,
-.ai-switch {
+.chat h3 svg {
   color: var(--violet);
-}
-.ai-switch {
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.ai-switch input {
-  accent-color: var(--violet);
-  width: 16px;
-  height: 16px;
 }
 textarea,
 .composer {

@@ -17,8 +17,7 @@ import {
 } from "@/components/ui";
 import { describe } from "@/lib/api-client";
 import { post } from "./services";
-import { AiToggle, Dictate, Listen } from "./voice";
-import { useAI } from "./store";
+import { Dictate, Listen } from "./voice";
 import type { Context, Plan } from "./types";
 function Locked({ ctx }: { ctx: Context }) {
   const { plan, go } = ctx;
@@ -41,10 +40,9 @@ function Locked({ ctx }: { ctx: Context }) {
 export function TeachBack(ctx: Context) {
   const { plan, provider, voice, update, go } = ctx;
   const [text, set] = useState("");
-  const ai = useAI(provider);
   const { evaluation: ev, prompt, challenge } = plan.teach;
   const submit = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (ai: boolean) => {
       await post("teachback/start", { plan_id: plan.id });
       return post<Plan>("teachback/evaluate", {
         plan_id: plan.id,
@@ -139,7 +137,9 @@ export function TeachBack(ctx: Context) {
             onChange={(e) => set(e.target.value)}
           />
           <div className="row between">
-            <AiToggle provider={provider} />
+            {challenge && provider !== "off" && (
+              <small>AI review shares both explanations. Leave out personal details.</small>
+            )}
             <Dictate
               key={question}
               available={voice}
@@ -150,14 +150,24 @@ export function TeachBack(ctx: Context) {
           {submit.error && (
             <ErrorMessage>{describe(submit.error)}</ErrorMessage>
           )}
+          {challenge && provider !== "off" && (
+            <Button
+              disabled={text.trim().length < 3 || submit.isPending}
+              onClick={() => submit.mutate(true)}
+            >
+              Review with AI
+              <ArrowRight size={17} />
+            </Button>
+          )}
           <Button
+            variant={challenge && provider !== "off" ? "outline" : "primary"}
             disabled={text.trim().length < 3 || submit.isPending}
-            onClick={() => submit.mutate()}
+            onClick={() => submit.mutate(false)}
           >
             {submit.isPending
               ? "Checking…"
               : challenge
-                ? "Review my explanation"
+                ? "Review with checklist"
                 : "Send explanation"}
             <ArrowRight size={17} />
           </Button>

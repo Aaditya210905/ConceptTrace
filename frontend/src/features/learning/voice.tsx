@@ -2,25 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Volume2 } from "lucide-react";
 import { Button, Tip } from "@/components/ui";
 import { post } from "./services";
-import { useAI, useLearning } from "./store";
 
-export function AiToggle({ provider }: { provider: string }) {
-  const ai = useAI(provider);
-  const setAI = useLearning((s) => s.setAI);
-  if (provider === "off") return <small>Using lesson notes</small>;
-  return (
-    <label className="row ai-switch">
-      <input
-        type="checkbox"
-        checked={ai}
-        onChange={(e) => setAI(provider, e.target.checked)}
-      />
-      {provider === "ollama"
-        ? "Use local AI"
-        : "Send text and context to " + provider}
-    </label>
-  );
-}
 export function Listen({ text }: { text: string }) {
   const [reading, set] = useState(false);
   const [error, fail] = useState(false);

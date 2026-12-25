@@ -69,7 +69,7 @@ LLM_BASE_URL=
 - For [Groq](https://console.groq.com/docs/openai) or [OpenRouter](https://openrouter.ai/docs/quickstart), set the provider to `groq` or `openrouter`. Change the model ID and API key together to match the chosen service. These presets ignore `LLM_BASE_URL`.
 - For another OpenAI-compatible service, select `custom` and set `LLM_BASE_URL` to its API root, such as `https://your-host.example/v1`. The SDK appends `/chat/completions`. Only loopback hosts can use HTTP. Compatible models must return valid JSON following the requested schema.
 
-Leave `LLM_API_KEY` empty to disable remote review. Keep it server-side. The browser shows the configured provider name for consent. To check the setup, enter a synthetic explanation, opt in and submit it. Invalid credentials or an unusable response leave the explanation unreviewed. Answer grading continues locally.
+Leave `LLM_API_KEY` empty to disable remote review. Keep it server-side. To check the setup, enter a synthetic explanation and choose **Submit with AI review**. **Submit answer** skips AI review. Invalid credentials or an unusable response leave the explanation unreviewed. Answer grading continues locally.
 
 **Verification** from the root in a third Anaconda Prompt
 

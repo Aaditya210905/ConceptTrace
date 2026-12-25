@@ -6,9 +6,8 @@ test("lesson to improvement report with a hinted retry", async ({ page }) => {
   await page.getByText("Single gap", { exact: true }).click();
   await expect(page.getByText("0 of 1 complete")).toBeVisible();
   await page.getByText("Start lesson").click();
-  const localAI = page.getByLabel("Use local AI");
   await expect(page.getByText("Give an analogy")).toBeVisible();
-  if (await localAI.count()) await localAI.uncheck();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByText("Give an analogy").click();
   await expect(page.getByText(/Share one loaf/)).toBeVisible();
   await page.getByText("Show equivalent fractions").click();
@@ -25,8 +24,8 @@ test("lesson to improvement report with a hinted retry", async ({ page }) => {
   await page
     .getByLabel("Your explanation")
     .fill("No, one tenth is bigger than one hundredth.");
-  if (await localAI.count()) await localAI.uncheck();
-  await page.getByText("Review my explanation").click();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.getByText("Review with checklist").click();
   await page.getByText("Continue to reassessment").click();
   await page.getByText("Start reassessment").click();
   for (const answer of [

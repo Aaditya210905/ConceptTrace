@@ -21,8 +21,7 @@ import {
 } from "@/components/ui";
 import { describe } from "@/lib/api-client";
 import { ask, lessonContent, post } from "./services";
-import { useAI } from "./store";
-import { AiToggle, Dictate, Listen } from "./voice";
+import { Dictate, Listen } from "./voice";
 import { SimulationPanel } from "./simulations";
 import type { Context, LessonContent, Plan } from "./types";
 const modes = {
@@ -38,13 +37,13 @@ const modes = {
 function Chat({ ctx, content }: { ctx: Context; content: LessonContent }) {
   const { lesson, voice, provider } = ctx;
   const [text, set] = useState("");
-  const ai = useAI(provider);
+  const ai = provider !== "off";
   const cache = useQueryClient();
   const send = useMutation({
     mutationFn: ({ message, mode }: { message: string; mode: string }) =>
-      ask(lesson.id, message, mode, ai),
-    onSuccess: (reply) => {
-      set("");
+      ask(lesson.id, message, mode, ai && mode === "auto"),
+    onSuccess: (reply, { mode }) => {
+      if (mode === "auto") set("");
       cache.setQueryData(["lesson", lesson.id], {
         ...content,
         messages: [...content.messages, reply],
@@ -58,7 +57,7 @@ function Chat({ ctx, content }: { ctx: Context; content: LessonContent }) {
         <Sparkles size={18} />
         AI tutor
       </h3>
-      <AiToggle provider={provider} />
+      <small>Quick actions use your lesson notes.</small>
       {!content.messages.length && (
         <div className="bubble">
           Let’s explore {lesson.name.toLowerCase()} together. What would you
@@ -110,7 +109,7 @@ function Chat({ ctx, content }: { ctx: Context; content: LessonContent }) {
             key={mode}
             disabled={send.isPending}
             onClick={() => {
-              send.mutate({ message: text.trim() || label, mode });
+              send.mutate({ message: label, mode });
               if (mode === "visual")
                 document
                   .getElementById("model")
@@ -150,19 +149,14 @@ function Chat({ ctx, content }: { ctx: Context; content: LessonContent }) {
             change={set}
             available={voice}
           />
-          <Button
-            size="icon"
-            disabled={!text.trim() || send.isPending}
-            aria-label="Send question"
-          >
+          <Button size="sm" disabled={!text.trim() || send.isPending}>
+            {ai ? "Ask AI" : "Send question"}
             <Send size={16} />
           </Button>
         </div>
       </form>
-      {!ai && (
-        <small>
-          Using the lesson notes. Enable AI for personalized replies.
-        </small>
+      {ai && (
+        <small>AI uses your question, recent chat and lesson context. Leave out personal details.</small>
       )}
     </Card>
   );

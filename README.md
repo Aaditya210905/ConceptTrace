@@ -583,11 +583,6 @@ function render(s) {
     slider.oninput = () => bars(graph,[unit?[n,+slider.value]:[+slider.value,d],other])
     const prompt = add(form,'label','Teach a friend how to compare the original pair. Leave out personal details.')
     Object.assign(add(prompt,'textarea'),{name:'explanation',required:true,minLength:12,maxLength:600})
-    if (s.ai) {
-      const label = add(form,'label')
-      Object.assign(add(label,'input'),{type:'checkbox',name:'consent'})
-      label.append(' Send this explanation to ' + s.ai_provider + ' for optional feedback.')
-    }
   } else {
     if (s.stage === 'retry') add(form,'p',s.hint,'note')
     if (s.stage === 'transfer') add(form,'p','AI feedback · ' + r.review + '. Check your rule against this new pair.')
@@ -600,12 +595,16 @@ function render(s) {
     }
   }
   add(form,'button',s.stage==='teach'?'Test my understanding':'Check my answer').type='submit'
+  if (s.stage === 'teach' && s.ai) {
+    add(form,'small','AI review shares your explanation. Leave out personal details.')
+    Object.assign(add(form,'button','Test with AI review'),{type:'submit',name:'review'})
+  }
   form.onsubmit = event => {
     event.preventDefault()
     const data = Object.fromEntries(new FormData(form))
     if (data.choice) data.choice = data.choice[0]
     data.version = s.version
-    data.consent = Boolean(data.consent)
+    data.consent = event.submitter?.name === 'review'
     run(async () => render(await api('submit','POST',data)))
   }
 }
@@ -721,7 +720,7 @@ Expect five passing methods. The tests use a separate temporary database and a s
 
 ## 5. Configuration & edge cases
 
-`DB_PATH` defaults to `./data/practice.sqlite3` relative to the working directory. Keep it outside `static`. To enable optional feedback, set `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY` in the root `.env` and restart the server. Check the consent box with a synthetic explanation. A successful classification displays consistent, revisit or unclear. Unreviewed means no usable review was available.
+`DB_PATH` defaults to `./data/practice.sqlite3` relative to the working directory. Keep it outside `static`. To enable optional feedback, set `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY` in the root `.env` and restart the server. Choose **Test with AI review** with a synthetic explanation. A successful classification displays consistent, revisit or unclear. Unreviewed means no usable review was available.
 
 - **Anonymous access.** Session tokens are bearer credentials in tab sessionStorage. Never put them in URLs. Use HTTPS when hosted. Closing a tab may lose access. Returning to the menu removes local access. Rows expire after 24 hours and are deleted on the next lesson start. This is not an immediate deletion guarantee.
 - **Privacy.** The application stores result flags, selected reason category, feedback and the optional review label. It does not save raw explanations in SQLite. Network providers may process submitted text. Leave AI disabled for an open demo unless you have reviewed consent, data handling and costs. Keep real student data out of test sessions.

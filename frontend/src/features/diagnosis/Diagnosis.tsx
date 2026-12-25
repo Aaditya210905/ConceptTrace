@@ -81,13 +81,14 @@ function Answer({q,id,advance,timeout}:{q:Question;id:string;timeout:number;adva
   const [answer,choose]=useState("")
   const [reason,explain]=useState("")
   const [confidence,set]=useState(3)
-  const [consent,allow]=useState(false)
+  const freeText = !!reason.trim() && !q.reasons.includes(reason)
+  const canReview = freeText && !!q.ai_provider
   const [submissionId] = useState(()=>crypto.randomUUID())
-  const submit=useMutation({mutationFn:(skip:boolean)=>request<Status>("assessment/"+id+"/answer",{
+  const submit=useMutation({mutationFn:({skip,consent=false}:{skip:boolean;consent?:boolean})=>request<Status>("assessment/"+id+"/answer",{
     revision:q.revision,question_id:q.question_id,submission_id:submissionId,
-    confidence,answer:skip?null:answer,reasoning:skip?"":reason,skipped:skip,consent:!skip&&consent
+    confidence,answer:skip?null:answer,reasoning:skip?"":reason,skipped:skip,consent:!skip&&canReview&&consent
   },timeout),onSuccess:data=>advance(data.state)})
-  return <form onSubmit={e=>{e.preventDefault();submit.mutate(false)}}>
+  return <form onSubmit={e=>{e.preventDefault();submit.mutate({skip:false,consent:(e.nativeEvent as SubmitEvent).submitter?.getAttribute("name")==="review"})}}>
     <h1>{q.prompt}</h1>
     {q.options.length?<div className={q.kind==="binary" || q.options.length>2?"choices answer written":"choices answer"}>{q.options.map(o=>
       <button key={o} type="button" aria-label={o} aria-pressed={o===answer} onClick={()=>choose(o)}>
@@ -100,15 +101,15 @@ function Answer({q,id,advance,timeout}:{q:Question;id:string;timeout:number;adva
     </fieldset>
     <label>Or explain in your own words<textarea placeholder="Describe your method…" value={q.reasons.includes(reason)?"":reason}
       onChange={e=>explain(e.target.value)} maxLength={700}/></label>
-    {reason && !q.reasons.includes(reason) && (q.ai_provider
-      ? <label className="consent"><input type="checkbox" checked={consent} onChange={e=>allow(e.target.checked)}/>
-        Allow {q.ai_provider} to review this explanation. Omit personal details. Without consent, only your answer is graded.</label>
+    {freeText && (canReview
+      ? <small>AI review shares your explanation. Leave out personal details. Standard submission grades only the answer.</small>
       : <p>AI review is off. Choose a listed reason above to include your reasoning in the assessment.</p>)}
     <Confidence value={confidence} update={set}/>
     {submit.isPending && <p role="status">Checking your answers and preparing any follow-up questions…</p>}
     <Issue error={submit.error}/>
-    <div className="between"><button type="button" className="plain" disabled={submit.isPending} onClick={()=>submit.mutate(true)}>Skip question</button>
+    <div className="between"><button type="button" className="plain" disabled={submit.isPending} onClick={()=>submit.mutate({skip:true})}>Skip question</button>
       <button className="primary" disabled={submit.isPending||!answer.trim()||!reason.trim()}>{submit.isPending?"Checking…":"Submit answer"}<ArrowRight size={16}/></button></div>
+    {canReview && <button type="submit" name="review" className="outline" disabled={submit.isPending||!answer.trim()}>Submit with AI review</button>}
   </form>
 }
 
