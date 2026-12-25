@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from .curriculum import NOTES
 from .models import Resource
-from .repository import engine
+from ..core.deployment import is_production
+from .repository import demo_engine
 
 
 def chunks(path, concept, source):
@@ -52,7 +53,12 @@ if __name__ == "__main__":
     parser.add_argument("path")
     parser.add_argument("source")
     args = parser.parse_args()
-    Resource.__table__.create(engine, checkfirst=True)
+    if is_production():
+        # Production tables and their access rules are managed by Alembic.
+        from ..core.database import engine
+    else:
+        engine = demo_engine()
+        Resource.__table__.create(engine, checkfirst=True)
     rows = list(chunks(args.path, args.concept, args.source))
     if not rows:
         parser.error("The PDF did not contain extractable text.")

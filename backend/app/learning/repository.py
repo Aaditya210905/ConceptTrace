@@ -1,3 +1,4 @@
+from functools import cache
 from hashlib import sha256
 from uuid import UUID
 
@@ -6,14 +7,18 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from .config import database_url
+from .config import demo_database_url
 from .models import Event, Guest, Lesson, Plan
 
-engine = create_engine(database_url(), pool_pre_ping=True)
+
+@cache
+def demo_engine():
+    """The shared host overrides db and never initializes demo storage."""
+    return create_engine(demo_database_url(), pool_pre_ping=True)
 
 
 def db():
-    with Session(engine, expire_on_commit=False) as session:
+    with Session(demo_engine(), expire_on_commit=False) as session:
         yield session
 
 

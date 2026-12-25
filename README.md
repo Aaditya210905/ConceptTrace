@@ -61,3 +61,23 @@ npm.cmd run test:e2e
 Playwright starts isolated servers on ports 3056 and 8056. It uses a fixed model response and temporary SQLite, so it does not require a live provider or Supabase account. To check a real integration, follow the browser steps above with your configured services. Creating a real assessment uses provider quota.
 
 With the frontend running on port 3000, run `npm.cmd run test:diagnosis` in `frontend/` to check free-text topic entry and provider recovery. This test mocks provider availability by default.
+
+## Production settings
+
+Keep the local `.env` for development. Configure the following values in the hosting dashboards.
+
+| Service | Setting | Value |
+|---|---|---|
+| Backend | `APP_ENV` | `production` (Render is also detected automatically) |
+| Backend | `DATABASE_URL` | PostgreSQL connection URL including host and database name |
+| Backend | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | HTTPS Supabase origin and the project's `sb_publishable_` key |
+| Backend | `FRONTEND_URL` | Exact HTTPS frontend origin, such as `https://your-project.vercel.app` |
+| Backend | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Assessment provider, model and private API key. The provider defaults to `openai`. Set `LLM_BASE_URL` to an HTTPS API endpoint for `custom`. |
+| Frontend | `NEXT_PUBLIC_API_URL` | Deployed API base, such as `https://your-api.onrender.com/api/v1` |
+| Frontend | `NEXT_PUBLIC_LEARNING_DEMO` | Leave unset or use `false`. |
+
+From `backend/`, install with `pip install -r requirements.txt`, apply `python -m alembic upgrade head` and start `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Supply the backend settings before running migrations. Production startup rejects SQLite and missing required settings. The integrated app uses the same PostgreSQL database for diagnosis and learning. Leave `LEARNING_DATABASE_URL` unset. The standalone demo is development-only.
+
+The search index rebuilds from notes and database resources on startup. Production uses lexical search by default, with an in-memory index unless `QDRANT_URL` is configured. Only select `LEARNING_EMBEDDINGS=minilm` if you also provision the model and its optional dependencies.
+
+Deploy `frontend/` as a Next.js project. Vercel and Render builds check the API URL and demo flag. For other hosts set `APP_ENV=production` in the frontend build environment. Rebuild after changing public variables. Verify `/health` on the API and complete a diagnosis from the deployed frontend.

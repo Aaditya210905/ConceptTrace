@@ -17,12 +17,13 @@ from . import llm, rag
 from .integration import index_resources
 from .models import Base, Guest
 from .reports import mock_reader, report_reader, reports_for
-from .repository import engine
+from .repository import demo_engine
 from .router import DB, Owner, router
 
 
 @asynccontextmanager
 async def lifespan(app):
+    engine = demo_engine()
     Base.metadata.create_all(engine)
     try:
         with Session(engine) as session:

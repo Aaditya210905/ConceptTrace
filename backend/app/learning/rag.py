@@ -9,6 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from qdrant_client import QdrantClient, models
 
+from ..core.deployment import is_production
 from .config import ROOT
 from .curriculum import NOTES
 
@@ -55,9 +56,9 @@ class Index:
             else QdrantClient(":memory:")
         )
         self.model = None
-        mode = os.getenv("LEARNING_EMBEDDINGS", "auto")
+        mode = os.getenv("LEARNING_EMBEDDINGS", "").strip().lower() or "auto"
         cache = ROOT / "data" / "huggingface"
-        cached = any(
+        cached = mode == "auto" and not is_production() and any(
             cache.glob(
                 "hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/*/model.safetensors"
             )
