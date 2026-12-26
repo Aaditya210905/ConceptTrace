@@ -1,56 +1,170 @@
-# ConceptTrace AI
+<h1 align="center">ConceptTrace AI</h1>
 
-- [Aaditya’s diagnosis guide](docs/diagnosis.md) covers topic entry, adaptive assessments, the concept map and the saved diagnosis report.
-- [Gireesh’s learning guide](docs/learning.md) covers the learning roadmap, tutor, teach-back, reassessment and standalone demo.
-- [The handoff contract](contracts/api-contract.md) describes how both modules share a diagnosis ID and verify ownership.
+<p align="center">
+  <strong>Discover the root of every learning gap.</strong><br>
+  Built for ConstructEd 2026 by Aaditya and Gireesh
+</p>
 
-## Run the integrated app on Windows
+<p align="center">
+  <a href="https://concept-trace.vercel.app/"><strong>Try the live app</strong></a> ·
+  <a href="#demo-walkthrough">Demo walkthrough</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#run-locally">Run locally</a> ·
+  <a href="#testing">Testing</a>
+</p>
 
-Use Python 3.12 in the project Conda environment and Node 22.13 or newer. Run both terminals from the repository root. The shared frontend is in `frontend`. FastAPI serves both modules from `backend/app/main.py`. Use the standalone learning demo only for fixture-based testing.
+ConceptTrace AI is an adaptive learning platform that uses a student's answers, reasoning and confidence to identify missing prerequisites and decide what to teach first.
 
-### First setup
+**What does a score of 4 out of 6 hide?** In the example below, a student can trace a recursive function but expects Python to stop a countdown automatically at zero. Both missed questions point to **base cases**. The roadmap starts there, then asks the student to explain why the function stops and apply that idea in practice.
 
-Keep existing settings in the root `.env`. For a new checkout, copy `.env.example` to `.env` and configure `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY`. An AI provider is required for new assessments. Leave `LEARNING_LLM` blank to reuse it for optional AI feedback or set it to `off` for lesson notes only.
+![Personalized roadmap for a beginner, with Base cases first and Python recursion second](assets/readme/roadmap.png)
 
-For Supabase set `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` and enable anonymous sign-ins. Use a public `sb_publishable_` key. Encode special characters in the database password component, including `%23` for a literal hash. Leave all three variables empty to use local SQLite. The backend supplies public authentication settings to the browser. No frontend secrets or second database are required.
+*This example uses a fixed model response and sample answers in the local app. Live questions and lesson plans vary.*
 
-```powershell
-conda activate venv/
-python -m pip install -r requirements.txt
-Set-Location backend
-python -m alembic upgrade head
-Set-Location ../frontend
-npm.cmd ci
+## Demo walkthrough
+
+1. **Pick a topic.** Open the [live app](https://concept-trace.vercel.app/) and select **Start diagnosis**. Try `Python recursion` at beginner level with the goal `Understand why a countdown stops at zero`. Select **Create assessment with AI**.
+2. **Show your reasoning.** Answer each question, select a reason or explain your method, and rate your confidence. Low confidence or a mismatch between the answer and the reasoning can trigger a follow-up.
+3. **Inspect the evidence.** Select a skill on the concept map to see the questions, answers and suggested next step. Arrows run from each prerequisite to the skill it supports.
+4. **Work through the roadmap.** Select **Start Personalized Learning**, then **Start lesson**. Ask for a hint or worked example, try **Spot the misconception** and complete each lesson.
+5. **Teach it back.** Explain the concept and correct a false claim with a counterexample. Choose checklist feedback or opt into AI review.
+6. **Check progress.** Answer five practice questions. Each miss gets one retry with a hint. **My progress** separates first attempts from answers after hints. Reopen the same report to resume the plan.
+
+<details>
+<summary><strong>See the two screens behind the base cases recommendation</strong></summary>
+
+| What the student believes | What the concept map shows |
+| --- | --- |
+| ![The student selects Yes and reasons that a smaller input alone stops recursion](assets/readme/assessment.png) | ![Base cases has zero correct answers in two checks, while function calls and recursion are strong](assets/readme/concept-map.png) |
+| The student expects `n - 1` to stop the countdown. | Both missed checks concern the stopping rule. The lesson asks what the function actually does at zero. |
+
+</details>
+
+## How the diagnosis works
+
+The model proposes a topic, prerequisites, questions and answer keys. The backend validates the structure, grades answers against the saved keys and uses [explicit rules](backend/app/diagnosis/agents/workflow.py) to choose follow-ups and build the report.
+
+| Decision | Evidence used |
+| --- | --- |
+| When to move on | Consistently correct, confident answers with sound reasoning can finish a skill early. The default limit is 12 questions, including skips and follow-ups. |
+| When to score a skill | At least two graded responses are required. Skips are excluded. A skill with too little evidence stays **unknown**. |
+| How to interpret a score | Overall accuracy counts correct answers. Skill estimates also weigh reasoning. Below 50% means **needs review**, 50% to below 80% means **developing**, and 80% or above means **strong**. |
+| When to flag a misconception | A skill must need review and at least two explanations must point to the same mistaken rule. |
+| What to study first | The prerequisite graph gives highest priority to gaps with no earlier identified gap on their path. |
+
+### Evaluation and limits
+
+Skill scores are estimates, and generated answer keys can contain errors. Practice for generated topics can reuse diagnostic questions, so the app reports practice separately and omits an improvement percentage. To evaluate learning gains, we would use unseen questions that test the same concepts and compare the diagnoses with teachers' assessments.
+
+## Architecture
+
+One Next.js app and one FastAPI service share a database. Each module owns its screens, API routes, workflow and tests. The saved **Diagnosis Report** connects them.
+
+```mermaid
+flowchart TD
+    subgraph API["FastAPI"]
+        D["Diagnose"] --> R["Diagnosis Report"]
+        R --> L["Learn"]
+    end
+    Web["Next.js · Student workspace"] --> D
+    Web --> L
+    D --> AI["AI provider"]
+    L --> AI
+    D --> DB[("Shared database")]
+    L --> DB
+    L --> Q["Qdrant · Authored lessons"]
 ```
 
-The root `requirements.txt` includes the backend dependency list. Deployment from `backend/` uses the same list directly.
+| Layer | Implementation |
+| --- | --- |
+| [Web app](frontend/src) | Next.js App Router, TypeScript, Tailwind CSS and TanStack Query. React Flow draws the concept map, KaTeX renders math and Recharts displays progress. |
+| [Diagnosis](backend/app/diagnosis) | LangGraph coordinates grading and follow-ups. NetworkX traces prerequisites and SymPy checks numeric answers. |
+| [Learning](backend/app/learning) | LangGraph guides tutoring from saved lesson material. Authored math lessons add Qdrant retrieval and interactive diagrams. Browser speech synthesis supports read-aloud, with optional AssemblyAI transcription. |
+| [API](backend/app/main.py) and storage | FastAPI, Pydantic, SQLAlchemy and Alembic. Local development uses SQLite and guest sessions. Production uses PostgreSQL and Supabase anonymous sign-in. |
 
-### Start the API in terminal 1
+The browser sends only the diagnosis ID to `POST /api/v1/learning/start`. The server checks that the current learner owns the report, loads the saved curriculum and creates or resumes the roadmap. Answer keys stay on the server.
+
+[API contract](contracts/api-contract.md) · [Report schema](contracts/diagnosis-report.schema.json) · [Sample report](contracts/sample-diagnosis.json)
+
+## Run locally
+
+Use **Python 3.12**, **Node.js 22.13+**, npm and Git. The commands below use PowerShell. New assessments need an AI provider. Without a key, try the [standalone learning demo](#standalone-learning-demo) or run the [integrated browser test](#testing).
+
+### Install dependencies
 
 ```powershell
-conda activate venv/
+git clone https://github.com/Aaditya210905/ConceptTrace.git
+Set-Location ConceptTrace
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+npm.cmd --prefix frontend ci
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+On macOS or Linux, use `cd`, `source .venv/bin/activate` and `npm`. For a new checkout, copy the environment template with `cp -n .env.example .env`.
+
+### Configure the backend
+
+Edit the root `.env` using [the template](.env.example). Keep API keys and database credentials server-side and out of Git.
+
+| Setting | Local configuration |
+| --- | --- |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Choose `openai`, `groq`, `openrouter` or `custom`. Supply a matching model and key. For `custom`, also set `LLM_BASE_URL` to the OpenAI-compatible API root. |
+| `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Leave all three empty for local SQLite. Keep the same browser tab and hostname so the guest session carries over. |
+| `LEARNING_LLM` | Leave blank to reuse the assessment provider for optional feedback, or set `off` for lesson notes only. |
+| `ASSEMBLYAI_API_KEY` | Optional for microphone input. Typed answers work without it. |
+
+Creating an assessment sends the topic, goal, level and difficulty to the configured provider. AI review of written reasoning is a separate choice. Leave personal details out of prompts.
+
+### Start both services
+
+In the first terminal, continue from the repository root with the virtual environment active.
+
+```powershell
 Set-Location backend
+python -m alembic upgrade head
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### Start Next.js in terminal 2
+In a second terminal, start at the repository root.
 
 ```powershell
-conda activate venv/
 Set-Location frontend
 npm.cmd run dev
 ```
 
-Visit [ConceptTrace](http://localhost:3000) and [FastAPI docs](http://127.0.0.1:8000/docs). Keep the same browser and hostname throughout the session. If you change ports, update `FRONTEND_URL` in the root `.env` and `NEXT_PUBLIC_API_URL` in `frontend/.env.local` with an API URL ending in `/api/v1`. Restart both services. Leave `NEXT_PUBLIC_LEARNING_DEMO` unset or false.
+Open [the app](http://localhost:3000), [API docs](http://127.0.0.1:8000/docs) or [health check](http://127.0.0.1:8000/health). If you change ports, update `FRONTEND_URL` in the root `.env` and `NEXT_PUBLIC_API_URL` in `frontend/.env.local`. The API base must end in `/api/v1`.
 
-Start a diagnosis, complete it and select **Start Personalized Learning**. The server verifies ownership and builds the roadmap from the saved curriculum. Complete the unlocked lessons, explain the focus concept, correct a misconception and answer the five practice questions. Generated topics use a reveal activity and reuse diagnosis material for practice. The progress page separates these scores because repeated questions can inflate improvement. Reopen the same report to resume.
+### Standalone learning demo
 
-### Test the integrated app
+<details>
+<summary>Explore five sample reports and interactive math lessons without an API key</summary>
 
-Stop the Next.js dev server before running the build or browser test. Run from the repository root with Chrome installed. For Edge, set `$env:E2E_BROWSER = "msedge"` before the browser test.
+After installing dependencies, stop any integrated servers on ports 8000 and 3000. Run each block in a separate terminal from the repository root.
 
 ```powershell
-conda activate venv/
+.\.venv\Scripts\Activate.ps1
+Set-Location backend
+python -m uvicorn app.learning.demo:app --host 127.0.0.1 --port 8000
+```
+
+```powershell
+Set-Location frontend
+$env:NEXT_PUBLIC_LEARNING_DEMO = "true"
+npm.cmd run dev
+```
+
+Open the [demo roadmap](http://localhost:3000/learn/roadmap) and choose **Demo reports** → **Single gap** to explore fractions. Try the interactive fraction bars and explain why one tenth is larger than one hundredth. Stop both servers and open fresh terminals before returning to the integrated app.
+
+</details>
+
+## Testing
+
+Stop the Next.js development server first. Use Chrome or set `$env:E2E_BROWSER = "msedge"` for Edge. Start at the repository root with the virtual environment active. The optional PyMuPDF install enables the PDF extraction test.
+
+```powershell
+python -m pip install pymupdf
 python -m pytest -q backend/tests
 Set-Location frontend
 npm.cmd run lint
@@ -58,26 +172,36 @@ npm.cmd run build
 npm.cmd run test:e2e
 ```
 
-Playwright starts isolated servers on ports 3056 and 8056. It uses a fixed model response and temporary SQLite, so it does not require a live provider or Supabase account. To check a real integration, follow the browser steps above with your configured services. Creating a real assessment uses provider quota.
+The [Playwright test](frontend/tests/integrated.spec.ts) starts isolated servers on ports 3056 and 8056. It uses temporary SQLite storage and a fixed model response, so it needs no API keys. It checks the path from topic entry to saved progress, including a reload and a return to the roadmap.
 
-With the frontend running on port 3000, run `npm.cmd run test:diagnosis` in `frontend/` to check free-text topic entry and provider recovery. This test mocks provider availability by default.
+Two additional checks run from `frontend/` against an already running app on port 3000.
 
-## Production settings
+- With the integrated app running, `npm.cmd run test:diagnosis` checks topic entry and recovery when a provider is unavailable.
+- With the standalone demo running, `npm.cmd run test:demo` checks hinted retries, simulations, report switching and the mobile layout.
 
-Keep the local `.env` for development. Configure the following values in the hosting dashboards.
+## Deployment
 
-| Service | Setting | Value |
-|---|---|---|
-| Backend | `APP_ENV` | `production` (Render is also detected automatically) |
-| Backend | `DATABASE_URL` | PostgreSQL connection URL including host and database name |
-| Backend | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | HTTPS Supabase origin and the project's `sb_publishable_` key |
-| Backend | `FRONTEND_URL` | Exact HTTPS frontend origin, such as `https://your-project.vercel.app` |
-| Backend | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Assessment provider, model and private API key. The provider defaults to `openai`. Set `LLM_BASE_URL` to an HTTPS API endpoint for `custom`. |
-| Frontend | `NEXT_PUBLIC_API_URL` | Deployed API base, such as `https://your-api.onrender.com/api/v1` |
-| Frontend | `NEXT_PUBLIC_LEARNING_DEMO` | Leave unset or use `false`. |
+<details>
+<summary>Vercel, Render and Supabase configuration</summary>
 
-From `backend/`, install with `pip install -r requirements.txt`, apply `python -m alembic upgrade head` and start `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Supply the backend settings before running migrations. Production startup rejects SQLite and missing required settings. The integrated app uses the same PostgreSQL database for diagnosis and learning. Leave `LEARNING_DATABASE_URL` unset. The standalone demo is development-only.
+1. **Supabase.** Enable anonymous sign-ins. Set `DATABASE_URL` to the PostgreSQL connection string, `SUPABASE_URL` to the project origin and `SUPABASE_PUBLISHABLE_KEY` to the public `sb_publishable_` key on the backend. URL-encode special characters in the database password. Leave `LEARNING_DATABASE_URL` unset so both modules share the database.
+2. **Render.** Use `backend/` as the service root. Set `APP_ENV=production`, `FRONTEND_URL` to the exact HTTPS frontend origin, and configure the assessment provider, model and private key. A custom provider requires an HTTPS `LLM_BASE_URL`. Supply the settings before running migrations.
+3. **Vercel.** Deploy `frontend/` as Next.js. Set `NEXT_PUBLIC_API_URL` to the deployed HTTPS API base ending in `/api/v1`. Leave `NEXT_PUBLIC_LEARNING_DEMO` unset or `false`. Rebuild after changing public variables.
+4. **Verify.** Check `/health` on the API, then complete a diagnosis and open its roadmap from the deployed frontend.
 
-The search index rebuilds from notes and database resources on startup. Production uses lexical search by default, with an in-memory index unless `QDRANT_URL` is configured. Only select `LEARNING_EMBEDDINGS=minilm` if you also provision the model and its optional dependencies.
+| Render step | Command |
+| --- | --- |
+| Install | `pip install -r requirements.txt` |
+| Migrate | `python -m alembic upgrade head` |
+| Start | `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
 
-Deploy `frontend/` as a Next.js project. Vercel and Render builds check the API URL and demo flag. For other hosts set `APP_ENV=production` in the frontend build environment. Rebuild after changing public variables. Verify `/health` on the API and complete a diagnosis from the deployed frontend.
+Production requires PostgreSQL. The search index for authored lessons rebuilds on startup and uses in-memory Qdrant with lexical matching by default. For a remote index, configure `QDRANT_URL` and `QDRANT_API_KEY`. For semantic search, install [the optional dependencies](backend/requirements-semantic.txt), provision `sentence-transformers/all-MiniLM-L6-v2` locally and set `LEARNING_EMBEDDINGS=minilm`.
+
+</details>
+
+## Team
+
+| Developer | Contribution |
+| --- | --- |
+| [Aaditya](https://github.com/Aaditya210905) | **Diagnose** · Onboarding, adaptive assessment, reasoning analysis, prerequisite graph and diagnosis report. |
+| [Gireesh](https://github.com/gireesh7014) | **Learn** · Personalized roadmap, tutor, simulations, voice interaction, teach-back, reassessment and progress tracking. |
