@@ -56,11 +56,18 @@ def start_plan(session, owner, diagnosis_id, reader):
 
 def teach_state(session, plan):
     record = one(session, Teachback, plan)
-    prompt, challenge, *_ = prompt_for(plan.focus, note_for(plan, plan.focus))
+    note = note_for(plan, plan.focus)
+    prompt, challenge, criteria = prompt_for(plan.focus, note)
+    evaluation = record.evaluation if record else None
+    if evaluation and evaluation["provider"] == "checklist":
+        # Hide obsolete keyword scores on earlier plans too. Only return the owner's responses.
+        evaluation = dict(evaluation, score=None, explained=[], missing=[], misconception=None,
+                          criteria=criteria, reference=note.rule,
+                          responses=[record.explanation, record.challenge])
     return {
         "prompt": prompt,
         "challenge": challenge if record and record.explanation else None,
-        "evaluation": record.evaluation if record else None,
+        "evaluation": evaluation,
     }
 
 

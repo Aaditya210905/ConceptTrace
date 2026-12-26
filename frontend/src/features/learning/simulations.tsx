@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { scaleLinear } from "d3";
 import { Minus, Plus, RotateCcw } from "lucide-react";
-import { Badge, Button, Card, ErrorMessage, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, ErrorMessage, MathText, Skeleton } from "@/components/ui";
 import { config } from "./services";
 import type { Context, Simulation } from "./types";
 
@@ -343,12 +343,13 @@ function Model({ data }: { data: Simulation }) {
   if (data.template === "concept") {
     return (
       <div className="stack">
+        {data.model && <Model data={data.model} />}
         <h3>Spot the misconception</h3>
         <p>How would you correct this claim?</p>
         <blockquote className="bubble">{data.trap}</blockquote>
         {reset >= 1 && <p><b>Hint</b> {data.hint}</p>}
         {reset >= 2 && <p><b>Key idea</b> {data.rule}</p>}
-        {reset >= 3 && <p><b>Example</b> {data.example}</p>}
+        {reset >= 3 && <MathText>{data.example}</MathText>}
         <Button variant="outline" onClick={() => refresh((reset + 1) % 4)}>
           {["Show hint", "Check my reasoning", "Show example", "Try again"][reset]}
         </Button>
@@ -394,26 +395,29 @@ export function SimulationPanel({ concept }: { concept: string }) {
     <Skeleton />
   );
 }
-export function Simulations({ plan, lesson, go }: Context) {
-  const tabs = plan.practice ? plan.lessons.filter(l => !l.locked).map(l => [l.concept, l.name]) : [
-    ["unit_fractions", "Fractions"],
-    ["linear_equations", "Algebra"],
-    ["slope", "Slope"],
-  ];
-  const [selected, select] = useState(lesson.concept);
-  const tab = plan.practice ? tabs.findIndex(([id]) => id === selected) : ["slope", "graphs", "rate_of_change"].includes(selected)
-    ? 2
-    : ["inverse_operations", "linear_equations"].includes(selected)
-      ? 1
-      : 0;
+const models = [
+  ["unit_fractions", "Fractions"],
+  ["linear_equations", "Algebra"],
+  ["slope", "Slope"],
+];
+
+export function SimulationLab({ context }: { context?: Context }) {
+  const lessons = context?.plan.practice ? context.plan.lessons.filter(l => !l.locked) : [];
+  const tabs = [...lessons.map(l => [l.concept, l.name]), ...models];
+  const [selected, select] = useState(context?.lesson.concept ?? models[0][0]);
+  const active = tabs.some(([id]) => id === selected) ? selected
+    : ["graphs", "rate_of_change"].includes(selected) ? "slope"
+    : selected === "inverse_operations" ? "linear_equations" : "unit_fractions";
+  const back = lessons.find(l => l.concept === selected) ?? context?.lesson;
   return (
     <div className="narrow stack">
       <h1>Simulation lab</h1>
       <div className="row wrap">
-        {tabs.map(([id, name], i) => (
+        {tabs.map(([id, name]) => (
           <Button
             key={id}
-            variant={tab === i ? "primary" : "outline"}
+            aria-pressed={id === active}
+            variant={id === active ? "primary" : "outline"}
             onClick={() => select(id)}
           >
             {name}
@@ -423,9 +427,13 @@ export function Simulations({ plan, lesson, go }: Context) {
       <Card>
         <SimulationPanel concept={selected} />
       </Card>
-      <Button variant="outline" onClick={() => go("tutor", plan.lessons.find(l => l.concept === selected) ?? lesson)}>
-        Back to {plan.lessons.find(l => l.concept === selected)?.name ?? lesson.name}
-      </Button>
+      {context && back && <Button variant="outline" onClick={() => context.go("tutor", back)}>
+        Back to {back.name}
+      </Button>}
     </div>
   );
+}
+
+export function Simulations(ctx: Context) {
+  return <SimulationLab context={ctx} />;
 }

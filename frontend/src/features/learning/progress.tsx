@@ -8,7 +8,7 @@ import {
   Tooltip,
 } from "recharts";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
-import { Badge, Button, Card } from "@/components/ui";
+import { Badge, Button, Card, PromptText } from "@/components/ui";
 import type { Context } from "./types";
 
 export function ProgressReport({ plan, go }: Context) {
@@ -140,7 +140,9 @@ export function ProgressReport({ plan, go }: Context) {
             )}
             {teach.evaluation && (
               <>
-                <h4>Teach-back estimate · {teach.evaluation.score}/100</h4>
+                <h4>{teach.evaluation.provider === "checklist" || teach.evaluation.score == null
+                  ? "Teach-back · Ungraded self-review"
+                  : "Teach-back estimate · " + teach.evaluation.score + "/100"}</h4>
                 <p>{teach.evaluation.suggestion}</p>
               </>
             )}
@@ -158,13 +160,13 @@ export function ProgressReport({ plan, go }: Context) {
                         ? "Corrected with a hint"
                         : "Needs review"}
                   </summary>
-                  <p>{q.prompt}</p>
+                  <p><PromptText>{q.prompt}</PromptText></p>
                   <small>Your first answer</small>
-                  <p>{q.answer}</p>
+                  <p><PromptText>{q.answer}</PromptText></p>
                   {!q.correct && (
                     <>
                       <small>Correct answer</small>
-                      <p>{q.correct_answer}</p>
+                      <p><PromptText>{q.correct_answer}</PromptText></p>
                     </>
                   )}
                   <div className="bubble">{q.explanation}</div>

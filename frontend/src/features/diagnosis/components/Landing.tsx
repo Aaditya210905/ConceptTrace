@@ -7,9 +7,9 @@ import { ArrowRight, GitFork, ScanSearch, Route, Clock3 } from "lucide-react"
 import Shell from "./Shell"
 
 const steps = [
-  [ScanSearch, "Show your thinking", "Answer a few questions and share how you chose each answer."],
-  [GitFork, "Trace the gap", "Follow-up questions check which earlier skills may be getting in the way."],
-  [Route, "See where to start", "Explore your concept map and see which skill to practice first."],
+  [ScanSearch, "Find the gap", "Share your reasoning. Follow-up questions and a concept map reveal which skills need attention."],
+  [Route, "Learn with a tutor", "Follow your personal roadmap, explore a simulation or ask the AI tutor for a worked example."],
+  [GitFork, "Check your progress", "Teach the idea back, correct a misconception and compare your first attempts with hinted retries."],
 ] as const
 
 export default function Landing(){
@@ -22,26 +22,28 @@ export default function Landing(){
   return <Shell home>
     <main className="hero">
       <div className="pitch">
-        <div className="eyebrow"><i/> Adaptive assessments</div>
-        <h1>Find your gaps<br/>in <em>any topic.</em></h1>
-        <p>Tell us what you want to learn. A short assessment helps you find the skills to practice first.</p>
+        <div className="eyebrow"><i/> Adaptive learning</div>
+        <h1>Find the gap.<br/><em>Learn what’s next.</em></h1>
+        <p>Start with a short quiz on any topic. Get a personalized roadmap, learn with your AI tutor and test your understanding.</p>
         <div className="actions"><Link className="primary" href="/diagnose">Start diagnosis <ArrowRight size={18}/></Link>
+          <Link className="outline" href="/learn">My learning</Link>
         </div>
         <div className="muted"><Clock3 size={15}/> {limit ? `Up to ${limit} questions` : "Adaptive quiz"} <b>·</b> No sign-up needed</div>
       </div>
-      <section className="illustration" aria-label="Assessment overview">
+      <section className="illustration" aria-label="Learning tools">
         <div className="sample">
-          <span className="eyebrow">Your assessment</span>
-          <h2>Questions tailored to you</h2>
-          <p><strong>Your topic</strong> sets the skills to check.</p>
-          <p><strong>Your answers</strong> guide the next question.</p>
+          <span className="eyebrow">Your learning space</span>
+          <h2>Pick up where you left off</h2>
+          <p>Reopen a diagnosis, continue a lesson or review your progress.</p>
+          <Link className="text-link" href="/learn">View saved roadmaps <ArrowRight size={16}/></Link>
         </div>
         <div className="connector"/>
-        <div className="insight">
+        <Link className="insight" href="/learn/simulation">
           <GitFork/>
-          <div><strong>Your concept map</strong>
-            <div>See how your skills connect.</div></div>
-        </div>
+          <div><strong>Explore simulations</strong>
+            <div>Try fractions, algebra and slope without a quiz.</div></div>
+          <ArrowRight/>
+        </Link>
       </section>
     </main>
     <section id="process" className="process"><div className="wrap"><h2>How it works</h2>

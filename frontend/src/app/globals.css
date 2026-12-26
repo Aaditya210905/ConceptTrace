@@ -631,6 +631,30 @@ main {
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
+.math pre, .math .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.math pre {
+  background: #eff1fa;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+}
+.stack, .math, .bubble, .composer {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.library {
+  max-width: 900px;
+}
+.library .narrow {
+  width: 100%;
+}
+.library a:hover {text-decoration: underline;}
+.library .card .row {flex-wrap:wrap}
+.library .library-action {color: var(--violet); font-weight: 600;}
+.library .report-name {flex: 1 1 240px;}
 .math p + p {
   margin-top: 12px;
 }
@@ -778,7 +802,7 @@ textarea,
   padding: 13px;
   text-align: left;
 }
-.answer span {
+.answer > span:first-child {
   background: var(--surface);
   padding: 6px 11px;
   border-radius: 8px;
@@ -876,7 +900,7 @@ textarea,
 @media (max-width: 780px) {
   .road-grid,
   .tutor-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .metrics,
   .insight {
@@ -1036,4 +1060,27 @@ textarea,
     transition: none !important;
   }
 }
+}
+
+.prompt-text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prompt-text code {
+  font: 0.87em/1.55 ui-monospace, Consolas, monospace;
+  letter-spacing: normal;
+  color: #322d71;
+  background: #efeffa;
+  border-radius: 5px;
+  padding: 2px 4px;
+}
+.prompt-text .prompt-block {
+  display: block;
+  font-size: 0.95rem;
+  text-align: left;
+  overflow-x: auto;
+  padding: 12px;
+  margin: 10px 0;
+  tab-size: 4;
 }

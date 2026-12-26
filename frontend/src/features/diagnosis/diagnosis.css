@@ -109,3 +109,11 @@
 .ct .workspace .react-flow__node{font-size:12px;line-height:1.2;padding:8px}
 .ct .setupFields:disabled{opacity:.65}
 .ct #generation-info{display:block;margin-top:14px;font-size:13px}
+.ct .actions{flex-wrap:wrap}
+.ct .text-link{color:var(--primary);font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.ct .sample .text-link{display:inline-flex;gap:8px;align-items:center;margin-top:18px}
+.ct .insight svg:last-child{background:transparent;padding:0;width:18px;height:18px}
+.ct a.insight:hover{border-color:#147c71}
+.ct .navlinks{gap:18px}
+@media(max-width:850px){.ct .navlinks{gap:8px}.ct .navlinks a[href="/learn"]{display:none}}
+@media(max-width:370px){.ct nav .outline{padding:9px;font-size:13px}}

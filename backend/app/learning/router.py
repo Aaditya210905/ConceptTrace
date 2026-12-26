@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import assessment, graph, llm, service, teachback
-from .curriculum import NOTES, note_for
+from .curriculum import NOTES, note_for, visual_for
 from .models import Lesson, Message, Plan, Result, Teachback
 from .reports import ReportReader, report_reader
 from .repository import accessible, current_user, db, event, lessons, one, owned
@@ -102,7 +102,10 @@ def simulation(concept_id: str, owner: Owner, session: DB):
             raise HTTPException(404, "Unknown concept")
         plan, lesson = accessible(session, owner, lesson_id)
         note = note_for(plan, lesson.concept)
+        model = visual_for(note)
         return {"template": "concept", "rule": note.rule, "trap": note.trap,
+                "model": ({"template": model.simulation, "values": model.values,
+                           "hint": model.hint} if model else None),
                 "example": note.example, "hint": note.hint}
     note = NOTES[concept_id]
     return {"template": note.simulation, "values": note.values, "hint": note.hint}

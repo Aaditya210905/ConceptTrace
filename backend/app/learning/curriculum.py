@@ -1,6 +1,7 @@
 """Original, reviewable notes and simulation presets for the three demo paths."""
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -146,7 +147,29 @@ NOTES = {
 NOTES["rate_of_change"] = NOTES["slope"]
 
 
+def visual_for(note):
+    """Choose only a supported model. The original skill still owns the lesson and grading."""
+    topic = note.name + " " + note.goal
+    if re.search(r"\b(fractions?|denominators?|numerators?|eighths?|fourths?)\b", topic, re.I):
+        return NOTES["denominator"]
+    if re.search(r"\b(slopes?|rise over run|gradient of a line)\b", topic, re.I):
+        return NOTES["slope"]
+    if re.search(r"\b(linear equations?|inverse operations?|solving for x|equation balance)\b", topic, re.I):
+        return NOTES["linear_equations"]
+    return None
+
+
 def note_for(plan, concept):
     if plan.materials:
-        return Note(**plan.materials[concept]["note"])
+        material = plan.materials[concept]
+        note = Note(**material["note"])
+        example, practice = material["items"][:2]
+        # Rebuild these fields for saved plans too. A true/false prompt may be a false assertion.
+        options = practice["options"]
+        choices = "\n\n" + "\n".join("- " + o for o in options) if options else ""
+        visual = visual_for(note)
+        return replace(note,
+                       question=practice["prompt"] + choices,
+                       example=f"**Question**\n\n{example['prompt']}\n\n**Answer** {example['expected']}",
+                       analogy=visual.analogy if visual else note.analogy)
     return NOTES[concept]

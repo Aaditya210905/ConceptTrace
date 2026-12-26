@@ -34,6 +34,7 @@ import { Tutor } from "./tutor";
 import { Simulations } from "./simulations";
 import { TeachBack, Reassessment } from "./checks";
 import { ProgressReport } from "./progress";
+import { LearningLibrary } from "./library";
 
 const sections = {
   roadmap: ["Roadmap", Route, Roadmap],
@@ -132,6 +133,7 @@ export function Workspace({ screen }: { screen: Screen }) {
     queryKey: ["session"],
     queryFn: bootstrap,
     staleTime: Infinity,
+    enabled: demo || !!params.get("diagnosisId"),
   });
   const id =
     params.get("diagnosisId") || boot.data?.reports[0]?.diagnosis_id || "";
@@ -139,10 +141,11 @@ export function Workspace({ screen }: { screen: Screen }) {
   const query = useQuery({
     queryKey: key,
     queryFn: () => start(id),
-    enabled: !!boot.data && !!id,
-    staleTime: 0,
+    enabled: !!id,
+    staleTime: 60000,
   });
   const plan = query.data;
+  if (!demo && !id) return <LearningLibrary simulations={screen === "simulation"} />;
   if (boot.error || query.error || (boot.data && !id))
     return (
       <div className="centered stack">
@@ -201,7 +204,7 @@ export function Workspace({ screen }: { screen: Screen }) {
       )}
       <aside className={"sidebar " + (open ? "opened" : "")}>
         <div className="row between">
-          <Logo />
+          {demo ? <Logo /> : <Link href="/"><Logo /></Link>}
           <button
             className="mobile"
             aria-label="Close menu"
@@ -211,6 +214,7 @@ export function Workspace({ screen }: { screen: Screen }) {
           </button>
         </div>
         <nav>
+          {!demo && <Link className="nav-item" href="/learn"><BookOpen size={19} />My learning</Link>}
           {(Object.keys(sections) as Screen[]).map((s) => {
             const [name, Icon] = sections[s];
             return (
@@ -256,7 +260,7 @@ export function Workspace({ screen }: { screen: Screen }) {
                 ],
                 [
                   Sparkles,
-                  "Your progress is saved with this diagnosis. Reopen the same report in this session to continue.",
+                  "Your progress is saved with this diagnosis. Reopen the roadmap from My learning in this session to continue.",
                 ],
               ].map(([Icon, text], i) => {
                 const Symbol = Icon as typeof BookOpen;
@@ -292,7 +296,7 @@ export function Workspace({ screen }: { screen: Screen }) {
             >
               <Menu size={22} />
             </button>
-            <Link href={href("roadmap")} className="crumb">
+            <Link href={demo ? href("roadmap") : "/learn"} className="crumb">
               Learning space
             </Link>
             <ChevronRight className="crumb" size={15} />

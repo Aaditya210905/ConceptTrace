@@ -9,6 +9,8 @@ from langsmith import tracing_context
 
 from ..core.database import engine
 from ..core import config
+from ..core.provider import provider_name
+from .curriculum.bank import public_question
 from ..contracts.diagnosis_report import DiagnosisReport
 from . import models as m
 from .agents.workflow import workflow, summaries, coverage
@@ -68,6 +70,9 @@ def answer(aid, user, data):
             turn["next_id"] = next(iter(extra))
     state = "in_progress" if turn["next_id"] else "ready_for_report"
     response = dict(attempt_id=str(attempt_id), revision=row.revision+1, answered=row.revision+1, state=state)
+    if turn["next_id"]:
+        question = (extra or curriculum.questions)[turn["next_id"]]
+        response["question"] = {**public_question(question, row.revision + 1), "ai_provider": provider_name()}
     with engine.begin() as db:
         next_id = turn["next_id"]
         updated = db.execute(m.assessments.update().where(

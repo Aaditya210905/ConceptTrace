@@ -73,7 +73,9 @@ def prepare(api, plan):
             data, stage="challenge", text="No, one tenth is larger than one hundredth."
         ),
     ).json()
-    assert 0 <= result["teach"]["evaluation"]["score"] <= 100
+    review = result["teach"]["evaluation"]
+    assert review["score"] is None and review["provider"] == "checklist"
+    assert len(review["criteria"]) == 4 and review["reference"]
     return api.post("assessment/start", json=data).json()
 
 

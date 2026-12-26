@@ -31,6 +31,24 @@ export function Progress({ value }: { value: number }) {
     </div>
   );
 }
+// Quiz prompts are plain text with optional inline code or fenced samples.
+// Preserve whitespace and escape all input through React, including HTML examples.
+export function PromptText({ children }: { children: string }) {
+  const parts = children.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  return (
+    <span className="prompt-text">
+      {parts.map((part, i) => {
+        if (i % 2 === 0) return part;
+        if (part.startsWith("```")) {
+          const code = part.slice(3, -3).replace(/^(?:[\w#+.-]+\r?\n|\r?\n|(?:python|javascript|ts|js|java|cpp|sql) +)/i, "");
+          return <code className="prompt-block" key={i}>{code.trimEnd()}</code>;
+        }
+        return <code key={i}>{part.slice(1, -1)}</code>;
+      })}
+    </span>
+  );
+}
+
 export function MathText({ children }: { children: string }) {
   return (
     <div className="math">

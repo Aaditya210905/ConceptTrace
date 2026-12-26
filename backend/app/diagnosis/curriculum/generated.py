@@ -26,9 +26,15 @@ class Item(Strict):
     prompt: Text
     answer: Name
     distractors: list[Name] = Field(max_length=3)
+    reasoning: Text | None = None
+    mistaken_reasoning: Text | None = None
 
     @model_validator(mode="after")
     def unique_options(self):
+        if bool(self.reasoning) != bool(self.mistaken_reasoning) or (
+            self.reasoning and not distinct([self.reasoning, self.mistaken_reasoning, UNSURE])
+        ):
+            raise ValueError("Supply two distinct question-specific reasons")
         if not self.distractors:
             rational(self.answer)
         elif not distinct([self.answer, *self.distractors]):
@@ -84,8 +90,12 @@ Include at least one prerequisite. Allocate more questions to skills needing dee
 Each skill needs a short name, learning outcome
 (description), a true general principle, a plausible false misconception and a concrete practice tip.
 Write the principle and misconception as alternative student explanations that work for every
-question on that skill. Do not name the answer or label a reason true/false.
-Use distinct, self-contained prompts. Check every answer. Vary the format when useful:
+question on that skill. Write a concise reasoning and mistaken_reasoning for EACH item.
+Explain the actual operation in that item. The mistaken reason must express the skill's
+misconception in context. Do not name the answer or label a reason true/false.
+Use distinct, self-contained prompts. Include any needed code in each question, with real line
+breaks and indentation. Never refer to code in a previous question. Prefix assertions with
+"True or false?" and include all relevant conditions. Check every answer. Vary the format when useful:
 - Multiple choice: one correct answer and two or three plausible wrong distractors.
 - Binary: one correct answer and one wrong alternative, such as true or false.
 - Numeric input: no distractors (empty array). The exact answer must be a plain integer,
@@ -94,10 +104,12 @@ No option letters or 'all of the above'. Limit options and names to 80 character
 fields under 140 characters. Return ONLY a JSON object. Use precisely the following structure and replace all placeholders:
 {"assessment":{"subject":"subject name","target":{"name":"target skill","description":"outcome",
 "principle":"true rule","misconception":"false rule","practice":"tip",
-"questions":[{"prompt":"question","answer":"correct option","distractors":["wrong","wrong"]}]},
+"questions":[{"prompt":"question","answer":"correct option","distractors":["wrong","other"],
+"reasoning":"correct method for this question","mistaken_reasoning":"plausible mistaken method"}]},
 "prerequisites":[{"name":"first skill","description":"outcome","principle":"true rule",
 "misconception":"false rule","practice":"tip",
-"questions":[{"prompt":"question","answer":"correct option","distractors":["wrong","wrong"]}]}]}}
+"questions":[{"prompt":"question","answer":"correct option","distractors":["wrong","other"],
+"reasoning":"correct method for this question","mistaken_reasoning":"plausible mistaken method"}]}]}}
 Expand the example arrays to match your plan. No extra keys. Use {"assessment":null} only for a refusal."""
 
 
@@ -164,7 +176,8 @@ def make_question(cid, qid, item, rule):
     SystemRandom().shuffle(options)
     return dict(id=qid, concept=cid, prompt=item.prompt, expected=item.answer,
                 kind=kind, options=options, weight=1,
-                reasons={rule[1]: "sound", rule[2]: "trap", UNSURE: "unsure"})
+                reasons={item.reasoning or rule[1]: "sound", item.mistaken_reasoning or rule[2]: "trap",
+                         UNSURE: "unsure"})
 
 
 def replacements(curriculum, preferences, needed):
@@ -185,7 +198,8 @@ Use self-contained prompts under 140 characters. Provide one to three distractor
 questions or [] for an exact numeric answer (integer, decimal or fraction). Keep options distinct.
 The principle must explain the correct answer. The misconception must be a plausible wrong rule.
 Return only JSON of the form {"questions":[{"skill":"name","prompt":"question",
-"answer":"correct option","distractors":["wrong option","different wrong option"]}]}.""",
+"answer":"correct option","distractors":["wrong option","different wrong option"],
+"reasoning":"apply the principle to this question","mistaken_reasoning":"apply the misconception"}]}.""",
             dict(skills=skills, previous=prompts, level=preferences["level"]),
             FollowUps, timeout=config.FOLLOWUP_TIMEOUT, generation=True,
         )

@@ -12,6 +12,7 @@ import {
   Card,
   ErrorMessage,
   MathText,
+  PromptText,
   Progress,
   Textarea,
 } from "@/components/ui";
@@ -63,22 +64,26 @@ export function TeachBack(ctx: Context) {
       <h1>Teach-back</h1>
       {ev ? (
         <Card className="stack">
+          {ev.provider === "checklist" || ev.score == null ? (
+            <>
+              <h2>Compare your explanation</h2>
+              <small>{ev.ai_unavailable && "AI review was unavailable. "}This self-review is ungraded. Compare your reasoning with the lesson before you practice.</small>
+              {ev.reference && <div className="bubble"><b>Key idea</b><MathText>{ev.reference}</MathText></div>}
+              {ev.responses?.map((answer, i) => (
+                <div key={i}><h4>{i ? "Your response to the claim" : "Your explanation"}</h4><p>{answer}</p></div>
+              ))}
+              {ev.criteria?.map(item => (
+                <label className="row" key={item}><input type="checkbox" />{item}</label>
+              ))}
+            </>
+          ) : (
+          <>
           <div className="row between">
-            <h2>
-              {ev.provider === "checklist"
-                ? "Checklist estimate"
-                : "AI estimate"}
-            </h2>
+            <h2>AI estimate</h2>
             <Badge>{ev.score}/100</Badge>
           </div>
           <Progress value={ev.score} />
-          <small>
-            Estimated from correctness (40%), completeness (25%), correcting a
-            misconception (20%) and transfer (15%).{" "}
-            {ev.provider === "checklist"
-              ? "Keyword checks may miss other valid explanations."
-              : ev.provider}
-          </small>
+          <small>Estimated from correctness (40%), completeness (25%), correcting a misconception (20%) and transfer (15%). {ev.provider}</small>
           <h3>What you explained</h3>
           {ev.explained.length ? (
             ev.explained.map((s) => (
@@ -103,6 +108,8 @@ export function TeachBack(ctx: Context) {
               <h4>Check this idea</h4>
               {ev.misconception}
             </div>
+          )}
+          </>
           )}
           <h3>Try this next</h3>
           <MathText>{ev.suggestion}</MathText>
@@ -159,6 +166,7 @@ export function TeachBack(ctx: Context) {
               <ArrowRight size={17} />
             </Button>
           )}
+          {challenge && <small>The checklist lets you compare your answers with the lesson without a score.</small>}
           <Button
             variant={challenge && provider !== "off" ? "outline" : "primary"}
             disabled={text.trim().length < 3 || submit.isPending}
@@ -216,7 +224,7 @@ export function Reassessment(ctx: Context) {
               </b>
             </div>
             <Progress value={(plan.answered * 100) / q.total} />
-            <h2>{q.prompt}</h2>
+            <h2><PromptText>{q.prompt}</PromptText></h2>
             {q.hint && (
               <div className="bubble">
                 <b>Hint</b>
@@ -232,7 +240,7 @@ export function Reassessment(ctx: Context) {
                 onClick={() => set(i)}
               >
                 <span>{String.fromCharCode(65 + i)}</span>
-                {option}
+                <PromptText>{option}</PromptText>
               </button>
             ))}
           </>

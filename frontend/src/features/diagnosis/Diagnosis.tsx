@@ -1,7 +1,8 @@
 "use client"
 import { Suspense, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { QueryClient, QueryClientProvider, useQuery, useMutation } from "@tanstack/react-query"
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query"
+import { PromptText } from "@/components/ui"
 import Link from "next/link"
 import { ArrowRight, ArrowLeft, LoaderCircle } from "lucide-react"
 import Shell from "./components/Shell"
@@ -26,6 +27,7 @@ function Confidence({value,update}:{value:number;update:(n:number)=>void}){
 
 function Setup(){
   const router = useRouter()
+  const cache = useQueryClient()
   const [topic,setTopic] = useState("")
   const [confidence,set] = useState(3)
   const subjects = useQuery({queryKey:["subjects"],queryFn:()=>request<Subject[]>("subjects")})
@@ -40,11 +42,15 @@ function Setup(){
     const key = JSON.stringify(payload)
     // If only /assessment/start failed, reuse the generated questions on retry.
     if (saved.current?.key !== key) {
-      const session = await request<{session_id:string}>("sessions",payload,(settings.generation_timeout_seconds+25)*1000)
+      const session = await request<{session_id:string} & Partial<Status>>("sessions?begin=true",payload,(settings.generation_timeout_seconds+25)*1000)
+      if (session.assessment_id && session.question) return session as Status
       saved.current = {key,session}
     }
     return request<Status>("assessment/start",saved.current.session)
-  },onSuccess:data=>router.push("/diagnose/assessment?assessmentId="+data.assessment_id)})
+  },onSuccess:data=>{
+    cache.setQueryData(["status", data.assessment_id], data)
+    router.push("/diagnose/assessment?assessmentId="+data.assessment_id)
+  }})
   return <form className="panel" onSubmit={e=>{
     e.preventDefault()
     const submitter = (e.nativeEvent as SubmitEvent).submitter
@@ -77,22 +83,22 @@ function Setup(){
   </form>
 }
 
-function Answer({q,id,advance,timeout}:{q:Question;id:string;timeout:number;advance:(state:string)=>void}){
+function Answer({q,id,advance,timeout}:{q:Question;id:string;timeout:number;advance:(result:Pick<Status,"state"|"revision"|"question">)=>void}){
   const [answer,choose]=useState("")
   const [reason,explain]=useState("")
   const [confidence,set]=useState(3)
   const freeText = !!reason.trim() && !q.reasons.includes(reason)
   const canReview = freeText && !!q.ai_provider
   const [submissionId] = useState(()=>crypto.randomUUID())
-  const submit=useMutation({mutationFn:({skip,consent=false}:{skip:boolean;consent?:boolean})=>request<Status>("assessment/"+id+"/answer",{
+  const submit=useMutation({mutationFn:({skip,consent=false}:{skip:boolean;consent?:boolean})=>request<Pick<Status,"state"|"revision"|"question">>("assessment/"+id+"/answer",{
     revision:q.revision,question_id:q.question_id,submission_id:submissionId,
     confidence,answer:skip?null:answer,reasoning:skip?"":reason,skipped:skip,consent:!skip&&canReview&&consent
-  },timeout),onSuccess:data=>advance(data.state)})
+  },timeout),onSuccess:advance})
   return <form onSubmit={e=>{e.preventDefault();submit.mutate({skip:false,consent:(e.nativeEvent as SubmitEvent).submitter?.getAttribute("name")==="review"})}}>
-    <h1>{q.prompt}</h1>
+    <h1><PromptText>{q.prompt}</PromptText></h1>
     {q.options.length?<div className={q.kind==="binary" || q.options.length>2?"choices answer written":"choices answer"}>{q.options.map(o=>
       <button key={o} type="button" aria-label={o} aria-pressed={o===answer} onClick={()=>choose(o)}>
-        {/^\d+\/\d+$/.test(o)?<span dangerouslySetInnerHTML={{__html:katex.renderToString("\\dfrac{"+o.replace("/","}{")+"}")}}/>:o}
+        {/^\d+\/\d+$/.test(o)?<span dangerouslySetInnerHTML={{__html:katex.renderToString("\\dfrac{"+o.replace("/","}{")+"}")}}/>:<PromptText>{o}</PromptText>}
       </button>)}</div>:<label>Your answer<input value={answer} placeholder="Enter a number or fraction" onChange={e=>choose(e.target.value)} maxLength={80}/></label>}
     <fieldset><legend>How did you decide?</legend>
       <small>Choosing “I’m unsure” still counts your answer. Skipping gives no score.</small>
@@ -115,27 +121,38 @@ function Answer({q,id,advance,timeout}:{q:Question;id:string;timeout:number;adva
 
 function Assessment({id}:{id:string}){
   const router=useRouter()
-  const status=useQuery({queryKey:["status",id],queryFn:()=>request<Status>("assessment/"+id+"/status")})
+  const cache=useQueryClient()
+  const status=useQuery({queryKey:["status",id],queryFn:()=>request<Status>("assessment/"+id+"/status?include_question=true")})
+  // Older servers return status alone. Fetch /next only for that response.
   const next=useQuery({queryKey:["question",id,status.data?.revision],
     queryFn:()=>request<Question & Partial<Status>>("assessment/"+id+"/next"),
-    enabled:status.data?.state==="in_progress"})
+    enabled:status.data?.state==="in_progress" && !status.data.question})
   const stage=next.data?.state||status.data?.state
-  const finish=()=>router.replace("/diagnose/analysis?assessmentId="+id)
   useEffect(()=>{if(stage && stage!=="in_progress") router.replace("/diagnose/analysis?assessmentId="+id)},[stage,id,router])
   if(status.error||next.error) return <Issue error={status.error||next.error}/>
-  if(!status.data||!next.data?.question_id||status.isFetching) return <Busy/>
+  const question=status.data?.question ?? next.data
+  if(!status.data||!question?.question_id||status.isFetching||stage!=="in_progress") return <Busy/>
   return <section className="panel">
     <div className="between"><span className="eyebrow">{status.data.topic_name||title(status.data.topic_id)}</span>
-      <small>Question {next.data.revision+1} of up to {status.data.budget}</small></div>
-    <progress max={status.data.budget} value={next.data.revision+1}/>
-    <Answer key={next.data.question_id} q={next.data} id={id} timeout={(status.data.followup_timeout_seconds+20)*1000} advance={state=>state==="in_progress"?status.refetch():finish()}/>
+      <small>Question {question.revision+1} of up to {status.data.budget}</small></div>
+    <progress max={status.data.budget} value={question.revision+1}/>
+    <Answer key={question.question_id} q={question} id={id} timeout={(status.data.followup_timeout_seconds+20)*1000} advance={result=>{
+      cache.setQueryData(["status",id],{...status.data,...result,question:result.question})
+      window.scrollTo(0,0)
+    }}/>
   </section>
 }
 
 function Analysis({id}:{id:string}){
   const router=useRouter()
+  const cache=useQueryClient()
   const {data,error}=useQuery({queryKey:["generate",id],queryFn:()=>request<Report>("reports/generate",{assessment_id:id})})
-  useEffect(()=>{if(data)router.replace("/diagnose/report?diagnosisId="+data.diagnosis_id)},[data,router])
+  useEffect(()=>{
+    if (!data) return
+    cache.setQueryData(["report",data.diagnosis_id], data)
+    void cache.invalidateQueries({queryKey:["recent-reports"]})
+    router.replace("/diagnose/report?diagnosisId="+data.diagnosis_id)
+  },[data,router,cache])
   return error?<Issue error={error}/>:<Busy/>
 }
 
@@ -151,8 +168,7 @@ function Screen({screen}:{screen:string}){
 }
 
 export default function Diagnosis({screen}:{screen:string}){
-  const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:false,refetchOnWindowFocus:false}}}))
-  return <Shell><main className="workspace"><QueryClientProvider client={client}><Suspense fallback={<Busy/>}>
+  return <Shell><main className="workspace"><Suspense fallback={<Busy/>}>
     <Screen screen={screen}/>
-  </Suspense></QueryClientProvider></main></Shell>
+  </Suspense></main></Shell>
 }

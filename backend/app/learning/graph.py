@@ -40,9 +40,7 @@ def strategy(state):
         mode = "example"
     elif "hint" in message:
         mode = "hint"
-    elif state["weakness"] == "extension":
-        mode = "question"
-    elif state["weakness"] and state["weakness"] != "foundation":
+    elif re.search(r"quiz|test me|ask me", message):
         mode = "check"
     else:
         mode = "simple"
@@ -63,18 +61,19 @@ def tutor(state):
     mode = state["mode"]
     fallback = {
         "simple": note.rule,
-        "example": note.example,
+        "example": note.example + ("\n\n" + note.rule if note.simulation == "concept" else ""),
         "analogy": note.analogy,
-        "question": note.question,
+        "question": "Practice question\n\n" + note.question,
         "hint": note.hint,
-        "visual": "Try the interactive model. " + note.hint,
-        "steps": "1. " + note.rule + "\n2. " + note.example + "\n3. " + note.question,
-        "check": "Is this claim true? " + note.trap + "\n\n" + note.question,
+        "visual": "Explore the activity beside this lesson. " + note.hint,
+        "steps": "1. " + note.rule + "\n2. " + note.hint + "\n\n**Worked example**\n\n" + note.example,
+        "check": "Is this claim true? Explain your answer.\n\n> " + note.trap,
     }
     if state["use_ai"]:
         answer = llm.generate(
             "You are a patient tutor. Answer only about the current concept, using only the retrieved notes. "
-            "Respond to the latest student message using the chosen teaching mode. Keep it under 100 words. "
+            "Answer the latest student question directly using their numbers and example. Treat a misconception "
+            "as a false belief to correct, never a fact. Keep it under 100 words. "
             "For a hint do not reveal the answer. For check, test the possible misconception with a counterexample. "
             "For question, ask one transfer question. For visual, guide use of the interactive model. "
             "Do not invent citations or claim the student has mastered a topic. Use $...$ for math.",

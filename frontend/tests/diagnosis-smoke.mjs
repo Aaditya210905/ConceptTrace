@@ -52,7 +52,7 @@ try {
     assert.equal(await page.getByText(/Built-in maths|Fraction Comparison/i).count(),0)
     console.log('Passed free topic entry, provider recovery and legacy demo link.')
   } else {
-    const session = page.waitForRequest('**/diagnosis/sessions')
+    const session = page.waitForRequest(req=>new URL(req.url()).pathname.endsWith('/diagnosis/sessions'))
     await create.click()
     const payload = (await session).postDataJSON()
     assert.equal(payload.subject_id,'custom')

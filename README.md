@@ -23,11 +23,13 @@ ConceptTrace AI is an adaptive learning platform that uses a student's answers, 
 
 ## Demo walkthrough
 
+**Explore before the quiz.** Choose **Explore simulations** on the homepage to compare fractions, balance equations or change a line's slope. **My learning** lists recent reports and roadmaps for the current guest. Keep the same browser profile and, for local SQLite sessions, the same tab.
+
 1. **Pick a topic.** Open the [live app](https://concept-trace.vercel.app/) and select **Start diagnosis**. Try `Python recursion` at beginner level with the goal `Understand why a countdown stops at zero`. Select **Create assessment with AI**.
 2. **Show your reasoning.** Answer each question, select a reason or explain your method, and rate your confidence. Low confidence or a mismatch between the answer and the reasoning can trigger a follow-up.
 3. **Inspect the evidence.** Select a skill on the concept map to see the questions, answers and suggested next step. Arrows run from each prerequisite to the skill it supports.
 4. **Work through the roadmap.** Select **Start Personalized Learning**, then **Start lesson**. Ask for a hint or worked example, try **Spot the misconception** and complete each lesson.
-5. **Teach it back.** Explain the concept and correct a false claim with a counterexample. Choose checklist feedback or opt into AI review.
+5. **Teach it back.** Explain the concept and correct a false claim with a counterexample. Use the ungraded checklist to compare your explanation with the lesson, or opt into an AI estimate and feedback.
 6. **Check progress.** Answer five practice questions. Each miss gets one retry with a hint. **My progress** separates first attempts from answers after hints. Reopen the same report to resume the plan.
 
 <details>
@@ -79,7 +81,7 @@ flowchart TD
 | --- | --- |
 | [Web app](frontend/src) | Next.js App Router, TypeScript, Tailwind CSS and TanStack Query. React Flow draws the concept map, KaTeX renders math and Recharts displays progress. |
 | [Diagnosis](backend/app/diagnosis) | LangGraph coordinates grading and follow-ups. NetworkX traces prerequisites and SymPy checks numeric answers. |
-| [Learning](backend/app/learning) | LangGraph guides tutoring from saved lesson material. Authored math lessons add Qdrant retrieval and interactive diagrams. Browser speech synthesis supports read-aloud, with optional AssemblyAI transcription. |
+| [Learning](backend/app/learning) | LangGraph guides tutoring from saved lesson material. Matching math lessons include interactive diagrams. Authored lessons also use Qdrant retrieval. Browser speech synthesis supports read-aloud, with optional AssemblyAI transcription. |
 | [API](backend/app/main.py) and storage | FastAPI, Pydantic, SQLAlchemy and Alembic. Local development uses SQLite and guest sessions. Production uses PostgreSQL and Supabase anonymous sign-in. |
 
 The browser sends only the diagnosis ID to `POST /api/v1/learning/start`. The server checks that the current learner owns the report, loads the saved curriculum and creates or resumes the roadmap. Answer keys stay on the server.

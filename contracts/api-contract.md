@@ -44,6 +44,10 @@ Concept IDs are catalog strings. Session, assessment, attempt and report IDs are
 
 ## Producer calls
 
+The integrated client can request `POST /api/v1/diagnosis/sessions?begin=true` to create the session and assessment in one transaction. Its response includes the status and first public `question`. An in-progress answer returns the next public `question` at the new revision. Replaying the same submission returns the same response. On reload use `GET /api/v1/diagnosis/assessment/{id}/status?include_question=true`. A complete assessment has no current question. Clients can still use the separate start, status and next calls.
+
+`GET /api/v1/diagnosis/reports` lists the current guest's 12 most recent reports in descending creation order. Each summary includes `diagnosis_id`, `topic_name` and `created_at`. The library uses these IDs to reopen a report or resume its learning plan. Authentication and ownership are checked on every request.
+
 See [interactive API docs](http://127.0.0.1:8000/docs) for bodies. Under `/api/v1/diagnosis`, read `/subjects` for availability and limits, post session preferences, then post the session ID to `/assessment/start`. Use the returned assessment UUID in `/assessment/{id}/status`, `/assessment/{id}/next` and `/assessment/{id}/answer`. Refresh is safe. A retry needs the original submission UUID and unchanged payload. On 409 reload status. On 422 correct input. At `ready_for_report` post the assessment ID to `/reports/generate`. Repeat calls return the same snapshot. The private `/graph/{session_id}` endpoint adds per-concept counts and descriptions.
 
 ## Learning consumer

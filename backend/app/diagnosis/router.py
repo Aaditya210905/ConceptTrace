@@ -37,7 +37,7 @@ def topics():
 
 
 @router.post("/sessions", status_code=201)
-def session(data: schemas.CustomPreferences, user: User):
+def session(data: schemas.CustomPreferences, user: User, begin: bool = False):
     sid = uuid4()
     # Generate outside the database transaction. Freeze the plan across restarts.
     topic_id, curriculum = generated.generate(data, sid)
@@ -56,6 +56,15 @@ def session(data: schemas.CustomPreferences, user: User):
                     raise
         db.execute(m.sessions.insert().values(id=sid, created_at=now, owner_id=user,
                    topic_id=prefs["topic_id"], payload=prefs))
+        if begin:
+            # Return the first public question without another transaction or bank reload.
+            aid, first = uuid4(), f"{topic_id}_q0"
+            db.execute(m.assessments.insert().values(id=aid, created_at=now, session_id=sid,
+                       current=first, revision=0, state="in_progress"))
+            return dict(session_id=sid, assessment_id=aid, topic_id=topic_id, topic_name=prefs["topic_name"],
+                        revision=0, state="in_progress", budget=curriculum.budget,
+                        followup_timeout_seconds=config.FOLLOWUP_TIMEOUT,
+                        question={**public_question(curriculum.questions[first], 0), "ai_provider": provider_name()})
     return {"session_id": sid}
 
 
@@ -85,9 +94,14 @@ def start(data: schemas.Start, user: User):
 
 
 @router.get("/assessment/{aid}/status")
-def status(aid: UUID, user: User):
+def status(aid: UUID, user: User, include_question: bool = False):
     with engine.connect() as db:
-        return service.status(owned(db, user, assessment_id=aid))
+        row = owned(db, user, assessment_id=aid)
+        result = service.status(row)
+        if include_question and row.current:
+            current = db.scalar(select(m.questions.c.payload).where(m.questions.c.id == row.current))
+            result["question"] = {**public_question(current, row.revision), "ai_provider": provider_name()}
+        return result
 
 
 @router.get("/assessment/{aid}/next")
@@ -118,6 +132,18 @@ def graph(session_id: UUID, user: User):
 @router.post("/reports/generate")
 def generate(data: schemas.Generate, user: User) -> DiagnosisReport:
     return service.generate(data.assessment_id, user)
+
+
+@router.get("/reports")
+def recent_reports(user: User):
+    """Only the current guest's summaries. Never send curriculum or answer keys."""
+    query = (select(m.reports.c.id, m.reports.c.created_at, m.reports.c.payload["topic_name"].as_string())
+             .select_from(m.reports.join(m.assessments).join(m.sessions))
+             .where(m.sessions.c.owner_id == user)
+             .order_by(m.reports.c.created_at.desc(), m.reports.c.id.desc()).limit(12))
+    with engine.connect() as db:
+        return [dict(diagnosis_id=did, topic_name=name, created_at=when)
+                for did, when, name in db.execute(query)]
 
 
 @router.get("/reports/{diagnosis_id}")

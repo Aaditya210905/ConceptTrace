@@ -655,3 +655,46 @@ def test_generated_learning_journey(client, monkeypatch):
     assert client.post(api+"start", json=request).status_code == 404
     assert client.get(api+"progress/"+plan["id"]).status_code == 404
     assert client.get(api+"simulation/"+lesson["concept"]).status_code == 404
+
+
+def test_quiz_fast_path_and_private_reports(client, monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "test")
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    generated = generated_plan()
+    questions = generated.assessment.target.questions
+    first = questions[0] = questions[0].model_copy(update={
+        "reasoning": "A function can call itself inside its body.",
+        "mistaken_reasoning": "A function can only call other functions.",
+    })
+    assert client.get(P+"/reports").json() == []
+    with patch("app.core.provider.review", return_value=generated):
+        res = client.post(P+"/sessions?begin=true", json=custom_request())
+    assert res.status_code == 201
+    state = res.json()
+    aid = state["assessment_id"]
+    path = P+"/assessment/"+aid
+    assert first.reasoning in state["question"]["reasons"]
+    assert first.mistaken_reasoning in state["question"]["reasons"]
+    for _ in range(state["budget"]):
+        q = state["question"]
+        assert q == client.get(path+"/status?include_question=true").json()["question"]
+        assert q == client.get(path+"/next").json()
+        assert not {"expected", "concept", "weight"} & q.keys()
+        reason = next(r for r in q["reasons"] if r == first.reasoning or r.startswith("Check"))
+        attempt = dict(submission_id=str(uuid4()), revision=q["revision"], question_id=q["question_id"],
+                       confidence=4, answer="Yes", reasoning=reason)
+        state = client.post(path+"/answer", json=attempt).json()
+        assert client.post(path+"/answer", json=attempt).json() == state
+        if state["state"] == "ready_for_report":
+            break
+    assert "question" not in state
+    report = client.post(P+"/reports/generate", json={"assessment_id": aid}).json()
+    summaries = client.get(P+"/reports").json()
+    assert len(summaries) == 1
+    assert set(summaries[0]) == {"diagnosis_id", "topic_name", "created_at"}
+    assert summaries[0]["diagnosis_id"] == report["diagnosis_id"]
+    assert summaries[0]["topic_name"] == "Python recursion"
+    client.headers["Authorization"] = "Bearer "+client.post("/api/v1/auth/guest").json()["access_token"]
+    assert client.get(P+"/reports").json() == []
+    assert client.get(path+"/status?include_question=true").status_code == 404

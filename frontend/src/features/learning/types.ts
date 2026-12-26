@@ -38,7 +38,11 @@ export type Lesson = {
 };
 export type Evaluation = {
   provider: string;
-  score: number;
+  score: number | null;
+  reference?: string;
+  criteria?: string[];
+  responses?: string[];
+  ai_unavailable?: boolean;
   explained: string[];
   missing: string[];
   misconception: string | null;
@@ -103,11 +107,12 @@ export type LessonContent = {
   hint: string;
   messages: ChatReply[];
 };
-export type Simulation = { template: "concept"; rule: string; trap: string; hint: string; example: string } | {
+type VisualModel = {
   template: "fractions" | "algebra" | "slope";
   values: number[];
   hint: string;
 };
+export type Simulation = { template: "concept"; rule: string; trap: string; hint: string; example: string; model?: VisualModel | null } | VisualModel;
 export type Context = {
   plan: Plan;
   lesson: Lesson;

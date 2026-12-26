@@ -17,7 +17,7 @@ export function Listen({ text }: { text: string }) {
       set(false);
       return;
     }
-    const utterance = new SpeechSynthesisUtterance(text.replaceAll("$", ""));
+    const utterance = new SpeechSynthesisUtterance(text.replace(/\*\*|[$\x60]/g, ""));
     utterance.onend = () => set(false);
     utterance.onerror = () => set(false);
     set(true);
@@ -57,10 +57,11 @@ export function Dictate({
       timeout: number | undefined,
       stopped = false;
     cleanup.current = () => {
+      if (stopped) return;
       stopped = true;
       clearTimeout(timeout);
       stream?.getTracks().forEach((t) => t.stop());
-      void ctx?.close();
+      if (ctx && ctx.state !== "closed") void ctx.close();
       if (ws?.readyState === WebSocket.OPEN)
         ws.send(JSON.stringify({ type: "Terminate" }));
       ws?.close();
@@ -82,6 +83,7 @@ export function Dictate({
       }
       ctx = new AudioContext({ sampleRate: 16000 });
       await ctx.audioWorklet.addModule("/voice-input.js");
+      if (stopped) return;
       const { token, model } = await post<{ token: string; model: string }>(
         "voice/token",
       );
