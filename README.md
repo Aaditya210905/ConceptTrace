@@ -15,7 +15,12 @@
 
 ConceptTrace AI is an adaptive learning platform that uses a student's answers, reasoning and confidence to identify missing prerequisites and decide what to teach first.
 
-**What does a score of 4 out of 6 hide?** In the example below, a student can trace a recursive function but expects Python to stop a countdown automatically at zero. Both missed questions point to **base cases**. The roadmap starts there, then asks the student to explain why the function stops and apply that idea in practice.
+**Try the example from our ConstructEd demo.** A student thinks 1/8 is larger than 1/4 because eight is larger than four. ConceptTrace looks for that reasoning across answers, then helps the student test it with equal-sized wholes and explain the result in their own words.
+
+- **Try the visual in seconds.** Open the [fraction bars](https://concept-trace.vercel.app/learn/simulation), set the first denominator to 4, then choose **Show equivalent fractions**. One quarter and two eighths cover the same length. The three public exercises run in your browser without a guest session.
+- **Follow the full learning journey.** Choose **Start diagnosis** on the [homepage](https://concept-trace.vercel.app/), enter `Comparing fractions`, choose `Beginner` and set the goal to `Compare unit fractions like 1/4 and 1/8`. Live questions vary. The assessment service may take a moment to start.
+
+The same approach works outside mathematics. In this Python example, a student can trace a recursive function but expects a countdown to stop automatically at zero. Both missed questions point to **base cases**, so the roadmap starts there.
 
 ![Personalized roadmap for a beginner, with Base cases first and Python recursion second](assets/readme/roadmap.png)
 
@@ -23,14 +28,12 @@ ConceptTrace AI is an adaptive learning platform that uses a student's answers, 
 
 ## Demo walkthrough
 
-**Explore before the quiz.** Choose **Explore simulations** on the homepage to compare fractions, balance equations or change a line's slope. **My learning** lists recent reports and roadmaps for the current guest. Keep the same browser profile and, for local SQLite sessions, the same tab.
-
-1. **Pick a topic.** Open the [live app](https://concept-trace.vercel.app/) and select **Start diagnosis**. Try `Python recursion` at beginner level with the goal `Understand why a countdown stops at zero`. Select **Create assessment with AI**.
+1. **Pick a topic.** Use the fractions example above or try `Python recursion` at beginner level with the goal `Understand why a countdown stops at zero`. Select **Create assessment with AI**.
 2. **Show your reasoning.** Answer each question, select a reason or explain your method, and rate your confidence. Low confidence or a mismatch between the answer and the reasoning can trigger a follow-up.
-3. **Inspect the evidence.** Select a skill on the concept map to see the questions, answers and suggested next step. Arrows run from each prerequisite to the skill it supports.
+3. **Inspect the evidence.** Select a skill on the concept map to see how many answers were graded or skipped and what to practice next. Arrows run from each prerequisite to the skill it supports.
 4. **Work through the roadmap.** Select **Start Personalized Learning**, then **Start lesson**. Ask for a hint or worked example, try **Spot the misconception** and complete each lesson.
 5. **Teach it back.** Explain the concept and correct a false claim with a counterexample. Use the ungraded checklist to compare your explanation with the lesson, or opt into an AI estimate and feedback.
-6. **Check progress.** Answer five practice questions. Each miss gets one retry with a hint. **My progress** separates first attempts from answers after hints. Reopen the same report to resume the plan.
+6. **Check progress.** Answer five practice questions. Each miss gets one retry with a hint. **My progress** separates first attempts from answers after hints. Reopen the plan from **My learning** in the same browser profile. With local SQLite, keep the same tab.
 
 <details>
 <summary><strong>See the two screens behind the base cases recommendation</strong></summary>
@@ -90,7 +93,9 @@ The browser sends only the diagnosis ID to `POST /api/v1/learning/start`. The se
 
 ## Run locally
 
-Use **Python 3.12**, **Node.js 22.13+**, npm and Git. The commands below use PowerShell. New assessments need an AI provider. Without a key, try the [standalone learning demo](#standalone-learning-demo) or run the [integrated browser test](#testing).
+Use **Python 3.12**, **Node.js 22.13+**, npm and Git. The commands below use PowerShell. New assessments need an AI provider. Without a key, try the [standalone learning demo](#standalone-learning-demo) or run the [integrated browser tests](#testing).
+
+**Just exploring the public lab?** From a fresh checkout, run `npm.cmd --prefix frontend ci`, then `npm.cmd --prefix frontend run dev`. Open [the local lab](http://localhost:3000/learn/simulation) to try fractions, algebra and slope. This path needs only Node.js and npm.
 
 ### Install dependencies
 
@@ -174,7 +179,7 @@ npm.cmd run build
 npm.cmd run test:e2e
 ```
 
-The [Playwright test](frontend/tests/integrated.spec.ts) starts isolated servers on ports 3056 and 8056. It uses temporary SQLite storage and a fixed model response, so it needs no API keys. It checks the path from topic entry to saved progress, including a reload and a return to the roadmap.
+The [Playwright suite](frontend/tests/integrated.spec.ts) starts isolated servers on ports 3056 and 8056. It uses temporary SQLite storage and fixed model responses, so it needs no API keys. It checks the journey from topic entry to saved progress, the mobile fraction lesson and all three public exercises with API requests blocked.
 
 Two additional checks run from `frontend/` against an already running app on port 3000.
 
@@ -207,3 +212,5 @@ Production requires PostgreSQL. The search index for authored lessons rebuilds o
 | --- | --- |
 | [Aaditya](https://github.com/Aaditya210905) | **Diagnose** · Onboarding, adaptive assessment, reasoning analysis, prerequisite graph and diagnosis report. |
 | [Gireesh](https://github.com/gireesh7014) | **Learn** · Personalized roadmap, tutor, simulations, voice interaction, teach-back, reassessment and progress tracking. |
+
+We used Codex to assist with development, testing and submission materials. Sarvam’s Shubh voice narrates the walkthrough, which uses sample student answers.

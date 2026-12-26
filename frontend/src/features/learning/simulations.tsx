@@ -395,17 +395,43 @@ export function SimulationPanel({ concept }: { concept: string }) {
     <Skeleton />
   );
 }
+// The public lab has no learner data. Keep it usable while the API starts up.
 const models = [
-  ["unit_fractions", "Fractions"],
-  ["linear_equations", "Algebra"],
-  ["slope", "Slope"],
-];
+  {
+    id: "unit_fractions",
+    name: "Fractions",
+    data: {
+      template: "fractions",
+      values: [1, 6, 1, 8],
+      hint: "Keep both bars the same length. Which one has larger pieces?",
+    },
+  },
+  {
+    id: "linear_equations",
+    name: "Algebra",
+    data: {
+      template: "algebra",
+      values: [2, 4, 10],
+      hint: "Keep the scale balanced as you isolate x.",
+    },
+  },
+  {
+    id: "slope",
+    name: "Slope",
+    data: {
+      template: "slope",
+      values: [-2, -2, 1, 4],
+      hint: "What happens when the two points have the same x-coordinate?",
+    },
+  },
+] satisfies { id: string; name: string; data: Simulation }[];
 
 export function SimulationLab({ context }: { context?: Context }) {
   const lessons = context?.plan.practice ? context.plan.lessons.filter(l => !l.locked) : [];
-  const tabs = [...lessons.map(l => [l.concept, l.name]), ...models];
-  const [selected, select] = useState(context?.lesson.concept ?? models[0][0]);
-  const active = tabs.some(([id]) => id === selected) ? selected
+  const tabs = [...lessons.map(l => ({ id: l.concept, name: l.name })), ...models];
+  const [selected, select] = useState(context?.lesson.concept ?? models[0].id);
+  const preview = !context && models.find(model => model.id === selected);
+  const active = tabs.some(({id}) => id === selected) ? selected
     : ["graphs", "rate_of_change"].includes(selected) ? "slope"
     : selected === "inverse_operations" ? "linear_equations" : "unit_fractions";
   const back = lessons.find(l => l.concept === selected) ?? context?.lesson;
@@ -413,7 +439,7 @@ export function SimulationLab({ context }: { context?: Context }) {
     <div className="narrow stack">
       <h1>Simulation lab</h1>
       <div className="row wrap">
-        {tabs.map(([id, name]) => (
+        {tabs.map(({ id, name }) => (
           <Button
             key={id}
             aria-pressed={id === active}
@@ -425,7 +451,7 @@ export function SimulationLab({ context }: { context?: Context }) {
         ))}
       </div>
       <Card>
-        <SimulationPanel concept={selected} />
+        {preview ? <Model key={selected} data={preview.data} /> : <SimulationPanel concept={selected} />}
       </Card>
       {context && back && <Button variant="outline" onClick={() => context.go("tutor", back)}>
         Back to {back.name}

@@ -73,6 +73,28 @@ test("generated diagnosis to saved progress", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("the public simulation lab runs without the API or a guest session", async ({page}) => {
+  const apiRequests: string[] = [];
+  await page.route("**/api/v1/**", route => {
+    apiRequests.push(new URL(route.request().url()).pathname);
+    return route.abort();
+  });
+  const button = (name: string) => page.getByRole("button", {name, exact:true});
+  await page.goto("/learn/simulation");
+  await button("Show equivalent fractions").click();
+  await expect(page.getByText("Both bars cover the same amount.")).toBeVisible();
+  await button("Algebra").click();
+  await button("Subtract 4 from both sides").click();
+  await button("Divide both sides by 2").click();
+  await expect(page.getByText("Balanced! x = 3")).toBeVisible();
+  await button("Slope").click();
+  await button("Increase B · y").click();
+  await expect(page.getByText("Rise 7", {exact:true})).toBeVisible();
+  await button("Reset").click();
+  await expect(page.getByText("Rise 6", {exact:true})).toBeVisible();
+  expect(apiRequests).toEqual([]);
+});
+
 test("open the lab before diagnosis and use the matching visual in a fraction lesson", async ({page}) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -81,14 +103,7 @@ test("open the lab before diagnosis and use the matching visual in a fraction le
   await page.goto("/");
   await page.screenshot({path:"test-results/landing.png", fullPage:true});
   await page.getByRole("link", {name:/Explore simulations/}).click();
-  await button("Show equivalent fractions").click();
-  await expect(page.getByText("Both bars cover the same amount.")).toBeVisible();
-  await button("Algebra").click();
-  await button("Subtract 4 from both sides").click();
-  await button("Divide both sides by 2").click();
-  await expect(page.getByText("Balanced! x = 3")).toBeVisible();
-  await button("Slope").click();
-  await expect(page.getByText("Slope explorer")).toBeVisible();
+  await expect(page.getByText("Fraction visualizer")).toBeVisible();
   await link("My learning").click();
   await expect(page.getByText("Start your first learning path")).toBeVisible();
   await link("Start diagnosis").click();
